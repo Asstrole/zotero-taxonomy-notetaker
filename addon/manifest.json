@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Taxonomy Note-Taker",
+  "version": "1.0.0",
+  "description": "Keyboard-first semantic text colors and highlights for the Zotero note editor (Alt+1..9, floating swatch bar, right-click menu), softer default prose in dark mode, and one-click Obsidian (ZotFlow) bridge buttons for notes and PDF annotations.",
+  "homepage_url": "https://github.com/Asstrole/zotero-taxonomy-notetaker",
+  "author": "Asstrole",
+  "icons": {
+    "48": "content/icons/icon.svg",
+    "96": "content/icons/icon.svg"
+  },
+  "applications": {
+    "zotero": {
+      "id": "zotero-taxonomy-notetaker@asstrole",
+      "update_url": "https://raw.githubusercontent.com/Asstrole/zotero-taxonomy-notetaker/main/update.json",
+      "strict_min_version": "6.999",
+      "strict_max_version": "10.*"
+    }
+  }
+}

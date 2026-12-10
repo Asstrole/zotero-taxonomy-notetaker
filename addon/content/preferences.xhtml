@@ -1,0 +1,174 @@
+<vbox id="tnt-prefpane" onload="window.TaxonomyNotetakerPrefs &amp;&amp; window.TaxonomyNotetakerPrefs.init()"
+      xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+      xmlns:html="http://www.w3.org/1999/xhtml">
+  <html:style>
+    #tnt-prefpane table { border-collapse: collapse; margin-block: 6px; }
+    #tnt-prefpane th { text-align: start; font-weight: 600; padding: 3px 8px 3px 0; }
+    #tnt-prefpane td { padding: 2px 8px 2px 0; vertical-align: middle; }
+    #tnt-prefpane input[type="color"] { width: 42px; height: 24px; padding: 0; border: none; background: none; }
+    #tnt-prefpane input.tnt-name { width: 9em; }
+    #tnt-prefpane input.tnt-label { width: 26em; }
+    #tnt-prefpane input.tnt-hex { width: 7em; font-family: monospace; }
+    #tnt-prefpane .tnt-muted { opacity: 0.7; }
+    #tnt-prefpane .tnt-row { display: flex; align-items: center; gap: 8px; margin-block: 3px; }
+    #tnt-prefpane .tnt-hint { opacity: 0.75; font-size: 0.92em; margin-block: 2px 6px; }
+  </html:style>
+
+  <groupbox>
+    <label><html:h2>Default note prose</html:h2></label>
+    <checkbox label="Render uncolored note text in a softer color (raw note HTML is never changed)" preference="extensions.taxonomy-notetaker.prose.enabled" native="true"/>
+    <html:div class="tnt-row">
+      <label value="Apply:"/>
+      <menulist preference="extensions.taxonomy-notetaker.prose.scope" native="true">
+        <menupopup>
+          <menuitem value="dark" label="Only in dark mode"/>
+          <menuitem value="always" label="Always"/>
+        </menupopup>
+      </menulist>
+    </html:div>
+    <html:div class="tnt-row">
+      <label value="Prose color:"/>
+      <html:input type="color" preference="extensions.taxonomy-notetaker.prose.color"/>
+      <label value="Bold color:"/>
+      <html:input type="text" class="tnt-hex" placeholder="#D0D4DC (empty = off)" preference="extensions.taxonomy-notetaker.prose.boldColor"/>
+    </html:div>
+    <html:div class="tnt-hint">Pure White stays available as a high-contrast emphasis color because default text is no longer white.</html:div>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Taxonomy palette</html:h2></label>
+    <html:div class="tnt-hint">Select text in any note, then press a shortcut, click a dot in the floating bar, or right-click → 🎨 / 🖍️. <html:code>Alt+0</html:code> clears color and highlight; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
+    <html:table>
+      <html:thead>
+        <html:tr><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
+      </html:thead>
+      <html:tbody>
+        <html:tr>
+          <html:td><html:code>Alt+1</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+1</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-1" preference="extensions.taxonomy-notetaker.color.1.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.1.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.1.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+2</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+2</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-2" preference="extensions.taxonomy-notetaker.color.2.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.2.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.2.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+3</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+3</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-3" preference="extensions.taxonomy-notetaker.color.3.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.3.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.3.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+4</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+4</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-4" preference="extensions.taxonomy-notetaker.color.4.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.4.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.4.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+5</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+5</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-5" preference="extensions.taxonomy-notetaker.color.5.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.5.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.5.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+6</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+6</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-6" preference="extensions.taxonomy-notetaker.color.6.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.6.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.6.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+7</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>Alt+Shift+7</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-7" preference="extensions.taxonomy-notetaker.color.7.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.7.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.7.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+8</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>—</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-8" preference="extensions.taxonomy-notetaker.color.8.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.8.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.8.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+9</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>—</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-9" preference="extensions.taxonomy-notetaker.color.9.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.9.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.9.label"/></html:td>
+        </html:tr>
+        <html:tr>
+          <html:td><html:code>Alt+Shift+8</html:code></html:td>
+          <html:td class="tnt-muted"><html:code>—</html:code></html:td>
+          <html:td><html:input type="color" id="tnt-color-soft" preference="extensions.taxonomy-notetaker.color.soft.hex"/></html:td>
+          <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.soft.name"/></html:td>
+          <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.soft.label"/></html:td>
+        </html:tr>
+      </html:tbody>
+    </html:table>
+    <html:div class="tnt-row">
+      <label value="Background opacity suffix (hex alpha):"/>
+      <html:input type="text" class="tnt-hex" placeholder="80" preference="extensions.taxonomy-notetaker.background.alpha"/>
+      <button id="tnt-reset-palette" label="Reset palette to defaults"/>
+    </html:div>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Input</html:h2></label>
+    <checkbox label="Keyboard shortcuts (Alt+1..9, Alt+Shift+8, Alt+0)" preference="extensions.taxonomy-notetaker.shortcuts.enabled" native="true"/>
+    <checkbox label="Background shortcuts (Alt+Shift+1..7, Alt+Shift+0)" preference="extensions.taxonomy-notetaker.shortcuts.background" native="true"/>
+    <checkbox label="Floating quick-swatch bar above selected text" preference="extensions.taxonomy-notetaker.bar.enabled" native="true"/>
+    <checkbox label="Show shortcut digits inside the swatch dots" preference="extensions.taxonomy-notetaker.bar.showDigits" native="true"/>
+    <html:div class="tnt-row">
+      <label value="Show bar after selecting at least"/>
+      <html:input type="number" min="1" max="50" style="width: 4em" preference="extensions.taxonomy-notetaker.bar.minChars"/>
+      <label value="characters"/>
+    </html:div>
+    <checkbox label="Taxonomy section in the note editor right-click menu" preference="extensions.taxonomy-notetaker.contextMenu.enabled" native="true"/>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Obsidian bridge</html:h2></label>
+    <html:div class="tnt-row">
+      <label value="Obsidian vault name:"/>
+      <html:input type="text" style="width: 16em" placeholder="(empty = last focused vault)" preference="extensions.taxonomy-notetaker.obsidian.vault"/>
+    </html:div>
+    <html:div class="tnt-hint">Adding <html:code>vault=</html:code> to every link makes Obsidian open the right vault even when another vault was focused last.</html:div>
+    <html:div class="tnt-row">
+      <label value="ZotFlow library ID override:"/>
+      <html:input type="text" class="tnt-hex" style="width: 10em" placeholder="auto" preference="extensions.taxonomy-notetaker.obsidian.libraryIDOverride"/>
+      <label id="tnt-detected-lib" class="tnt-muted" value=""/>
+    </html:div>
+    <html:div class="tnt-hint">ZotFlow uses Zotero Web API IDs: your zotero.org user ID for My Library, and the group ID for group libraries. Leave the override empty to detect it automatically.</html:div>
+    <checkbox label="&quot;🚀 Obsidian&quot; button in the note editor toolbar" preference="extensions.taxonomy-notetaker.obsidian.toolbarButton" native="true"/>
+    <checkbox label="Show the button label (unchecked = icon only)" preference="extensions.taxonomy-notetaker.obsidian.toolbarButtonLabel" native="true"/>
+    <checkbox label="Run a quick Zotero sync before opening, so ZotFlow sees the latest edits" preference="extensions.taxonomy-notetaker.obsidian.syncBeforeOpen" native="true"/>
+
+    <label><html:h3>PDF reader annotation menu</html:h3></label>
+    <checkbox label="Add &quot;🚀 Open in Obsidian (Note + PDF Region)&quot; to the annotation right-click menu" preference="extensions.taxonomy-notetaker.reader.enabled" native="true"/>
+    <checkbox label="Also add separate &quot;PDF Region&quot; and &quot;Literature Note&quot; items" preference="extensions.taxonomy-notetaker.reader.extraItems" native="true"/>
+    <html:div class="tnt-row">
+      <label value="Literature note target:"/>
+      <menulist preference="extensions.taxonomy-notetaker.reader.noteTarget" native="true">
+        <menupopup>
+          <menuitem value="citekey" label="Vault file named from the citation key"/>
+          <menuitem value="zotflow" label="ZotFlow literature note of the parent item"/>
+        </menupopup>
+      </menulist>
+    </html:div>
+    <html:div class="tnt-row">
+      <label value="Note file template:"/>
+      <html:input type="text" style="width: 22em" placeholder="@{citekey}" preference="extensions.taxonomy-notetaker.reader.notePathTemplate"/>
+    </html:div>
+    <html:div class="tnt-hint">Uses the Better BibTeX / Zotero citation key. Examples: <html:code>@{citekey}</html:code>, <html:code>Literature/@{citekey}</html:code>. Falls back to ZotFlow when no key exists.</html:div>
+  </groupbox>
+</vbox>

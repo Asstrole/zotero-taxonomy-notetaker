@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="230" viewBox="0 0 760 230" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect width="760" height="230" rx="12" fill="#1f2128"/>
+  <rect x="0" y="0" width="760" height="40" rx="12" fill="#2a2d35"/>
+  <rect x="0" y="28" width="760" height="12" fill="#2a2d35"/>
+  <text x="20" y="25" font-size="13" fill="#9da3a8">Zotero note editor</text>
+  <rect x="640" y="9" width="104" height="24" rx="6" fill="#33363f"/>
+  <text x="652" y="26" font-size="13" fill="#e2e4e9">🚀 Obsidian</text>
+
+  <!-- floating bar -->
+  <g transform="translate(118,62)">
+    <rect width="372" height="30" rx="15" fill="#1e2026" stroke="#484c58"/>
+    <text x="13" y="20" font-size="12" font-weight="700" fill="#e2e4e9">A</text>
+    <g font-size="9" font-weight="700" text-anchor="middle" stroke="rgba(255,255,255,0.28)">
+      <circle cx="42" cy="15" r="9" fill="#FFD400"/>
+      <circle cx="66" cy="15" r="9" fill="#F19837"/>
+      <circle cx="90" cy="15" r="9" fill="#FF6666"/>
+      <circle cx="114" cy="15" r="9" fill="#5FB236"/>
+      <circle cx="138" cy="15" r="9" fill="#2EA8E5"/>
+      <circle cx="162" cy="15" r="9" fill="#9956BE"/>
+      <circle cx="186" cy="15" r="9" fill="#E56EEE"/>
+      <circle cx="210" cy="15" r="9" fill="#7E8386"/>
+      <circle cx="234" cy="15" r="9" fill="#FFFFFF"/>
+      <circle cx="268" cy="15" r="9" fill="#B0B4BC"/>
+    </g>
+    <g font-size="9" font-weight="700" text-anchor="middle">
+      <text x="42" y="18" fill="#1b1b1b">1</text><text x="66" y="18" fill="#1b1b1b">2</text>
+      <text x="90" y="18" fill="#1b1b1b">3</text><text x="114" y="18" fill="#1b1b1b">4</text>
+      <text x="138" y="18" fill="#fff">5</text><text x="162" y="18" fill="#fff">6</text>
+      <text x="186" y="18" fill="#1b1b1b">7</text><text x="210" y="18" fill="#fff">8</text>
+      <text x="234" y="18" fill="#1b1b1b">9</text>
+    </g>
+    <rect x="251" y="7" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
+    <rect x="285" y="7" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
+    <text x="296" y="20" font-size="13">🧹</text>
+  </g>
+
+  <!-- prose -->
+  <g font-size="16">
+    <text x="40" y="128" fill="#b0b4bc">Default prose stays a calm soft gray, while
+      <tspan fill="#2EA8E5" font-style="italic">magical contagion</tspan> is a concept,</text>
+    <text x="40" y="156" fill="#b0b4bc">
+      <tspan fill="#5FB236">participants preferred originals</tspan> is a finding,
+      <tspan fill="#F19837">is the market rational?</tspan> is a question,</text>
+    <text x="40" y="184" fill="#b0b4bc">and <tspan fill="#FFFFFF" font-weight="700">pure white</tspan> finally stands out.
+      <tspan fill="#1f2128">.</tspan><tspan style="fill:#b0b4bc">Highlights too: </tspan><tspan fill="#e2e4e9" style="fill:#fff3b0">key passage</tspan></text>
+  </g>
+  <rect x="566" y="168" width="94" height="22" rx="3" fill="#FFD400" fill-opacity="0.30"/>
+  <text x="40" y="214" font-size="12" fill="#7E8386">Preview illustration — Alt+1…9 text color · Alt+Shift+1…7 highlight · Alt+0 clear · right-click → 🎨 / 🖍️</text>
+</svg>

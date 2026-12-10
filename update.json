@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "zotero-taxonomy-notetaker@asstrole": {
+      "updates": [
+        {
+          "version": "1.0.0",
+          "update_link": "https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/download/v1.0.0/zotero-taxonomy-notetaker.xpi",
+          "update_hash": "sha512:2f95cced4a059be631ed05d856f44f64111480ba4a82a72e5e218ac817b1731a35189dfdc49f8365579f2888b90b4fd699264268d84bef00cc0a5ac13029ca2a",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "6.999",
+              "strict_max_version": "10.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
