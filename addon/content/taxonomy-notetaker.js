@@ -1,13 +1,16 @@
 /* Taxonomy Note-Taker for Zotero 7+
  *
- * - Softer default prose color inside every note editor (item pane, context pane, separate windows)
- * - Alt+1..9 / Alt+Shift+1..7 / Alt+Shift+8 / Alt+0 semantic text colors & highlights
- * - Floating quick-swatch bar above text selections
- * - Taxonomy section in the note editor right-click menu
- * - "Open in Obsidian" toolbar button (ZotFlow) and PDF reader annotation menu items
+ * - Softer default prose color & customizable default/per-note fonts inside every note editor
+ * - Alt+1..9 / Alt+Shift+1..7 / Alt+Shift+8 / Alt+0 semantic text colors, highlights & colored underlines
+ * - Floating quick-swatch bar above selections with 3-mode switcher (Text / Highlight / Underline),
+ *   embedded Aa Format Text dropdown, and 5-tier Studio Audio Pronunciation (🔊)
+ * - Compact toolbar "F" font picker popover and Obsidian crystal icon button (zero toolbar wrap)
+ * - Taxonomy, Font, and Pronunciation sections in the note editor & PDF reader right-click menus
+ * - Direct obsidian:// launch with a real "Always open" option and zero stuck ProgressWindow popups
+ * - Safe preview-first Batch Update Library Notes tool (fonts & colors)
  *
- * Colors are applied through the note editor's own ProseMirror text-color / highlight-color plugins
- * (the same code path as the toolbar "A" button), so undo/redo, saving and sync work natively.
+ * Colors and underlines go through the note editor's own ProseMirror plugins
+ * (the same code path as Zotero's native toolbar buttons), so undo/redo, saving and sync work natively.
  *
  * License: MIT
  */
@@ -20,10 +23,17 @@
   const PREF = "extensions.taxonomy-notetaker.";
   const NS = "tnt"; // CSS / DOM id namespace
   const STYLE_ID = `${NS}-style`;
+  const GFONT_ID = `${NS}-gfont`;
   const BAR_ID = `${NS}-bar`;
+  const FMT_POP_ID = `${NS}-fmt-popover`;
+  const FONT_BTN_ID = `${NS}-font-btn`;
+  const FONT_POP_ID = `${NS}-font-popover`;
   const BTN_ID = `${NS}-obsidian-btn`;
+  const NOTICE_ID = `${NS}-inline-notice`;
   const MENU_CLASS = `${NS}-menu`;
+  const TOOLS_ITEM_ID = `${NS}-tools-batch-item`;
   const HEX_RE = /^#[0-9a-f]{6}$/i;
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   const SLOT_DEFAULTS = {
     1: ["#FFD400", "Yellow", "Noteworthy, Emphasis, Important, Directives"],
@@ -39,6 +49,23 @@
   };
   const NUMERIC_SLOTS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
   const BG_SHORTCUT_SLOTS = ["1", "2", "3", "4", "5", "6", "7"];
+
+  const CURATED_FONTS = [
+    { label: "Zotero Default", value: "", google: null },
+    { label: "Roboto Slab", value: '"Roboto Slab", Georgia, serif', google: "Roboto+Slab:wght@400;600;700" },
+    { label: "Georgia", value: 'Georgia, "Liberation Serif", serif', google: null },
+    { label: "Merriweather", value: '"Merriweather", Georgia, serif', google: "Merriweather:ital,wght@0,400;0,700;1,400" },
+    { label: "Lora", value: '"Lora", Georgia, serif', google: "Lora:ital,wght@0,400;0,600;0,700;1,400" },
+    { label: "Source Serif 4", value: '"Source Serif 4", Georgia, serif', google: "Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400" },
+    { label: "Inter", value: '"Inter", -apple-system, sans-serif', google: "Inter:wght@400;600;700" },
+    { label: "IBM Plex Sans", value: '"IBM Plex Sans", sans-serif', google: "IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400" },
+    { label: "Noto Serif", value: '"Noto Serif", Georgia, serif', google: "Noto+Serif:ital,wght@0,400;0,700;1,400" },
+    { label: "Noto Sans", value: '"Noto Sans", sans-serif', google: null },
+    { label: "Liberation Serif", value: '"Liberation Serif", Georgia, serif', google: null },
+    { label: "Liberation Sans", value: '"Liberation Sans", Arial, sans-serif', google: null },
+    { label: "JetBrains Mono", value: '"JetBrains Mono", "Liberation Mono", monospace', google: "JetBrains+Mono:wght@400;600;700" },
+    { label: "Monospace", value: 'ui-monospace, "Liberation Mono", Consolas, monospace', google: null },
+  ];
 
   // ── helpers ────────────────────────────────────────────────────────────────
   const getPref = (k) => Zotero.Prefs.get(PREF + k, true);
@@ -63,6 +90,28 @@
     v = String(v || "").trim();
     if (/^[0-9a-f]{6}$/i.test(v)) v = "#" + v;
     return HEX_RE.test(v) ? v.toUpperCase() : fallback;
+  }
+
+  function hexToRgbTuple(hex) {
+    const h = validHex(hex, "");
+    if (!h) return null;
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function normalizeColorToHex(val) {
+    const s = String(val || "").trim().toLowerCase();
+    if (!s) return "";
+    const mHex = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(s);
+    if (mHex) return ("#" + mHex[1]).toUpperCase();
+    const mShort = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(s);
+    if (mShort) return ("#" + mShort[1] + mShort[1] + mShort[2] + mShort[2] + mShort[3] + mShort[3]).toUpperCase();
+    const mRgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(s);
+    if (mRgb) {
+      const toH = (x) => Math.max(0, Math.min(255, parseInt(x, 10) || 0)).toString(16).padStart(2, "0");
+      return ("#" + toH(mRgb[1]) + toH(mRgb[2]) + toH(mRgb[3])).toUpperCase();
+    }
+    return "";
   }
 
   function slotInfo(slot) {
@@ -90,14 +139,53 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
-  function dotDataURI(hex, ring) {
+  function dotDataURI(hex, kind) {
+    let body;
+    if (kind === "bg") {
+      body = `<circle cx="8" cy="8" r="5.5" fill="${hex}" fill-opacity="0.5" stroke="${hex}" stroke-width="1.5"/>`;
+    } else if (kind === "underline") {
+      body =
+        `<text x="8" y="10.5" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" fill="#888">A</text>` +
+        `<rect x="2" y="12.5" width="12" height="2.4" rx="1" fill="${hex}"/>`;
+    } else {
+      body = `<circle cx="8" cy="8" r="6" fill="${hex}" stroke="#000" stroke-opacity="0.35" stroke-width="1"/>`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${body}</svg>`;
+    return "data:image/svg+xml," + encodeURIComponent(svg);
+  }
+
+  function obsidianIconDataURI() {
     const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">` +
-      (ring
-        ? `<circle cx="8" cy="8" r="5.5" fill="${hex}" fill-opacity="0.5" stroke="${hex}" stroke-width="1.5"/>`
-        : `<circle cx="8" cy="8" r="6" fill="${hex}" stroke="#000" stroke-opacity="0.35" stroke-width="1"/>`) +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">` +
+      `<polygon points="15.5,2 6.5,6.8 4.2,16.2 10.6,22 18.8,19.2 20.2,10.2" fill="#6C31E3"/>` +
+      `<polygon points="15.5,2 10.8,9.8 18.8,19.2 20.2,10.2" fill="#A882FF"/>` +
+      `<polygon points="10.8,9.8 4.2,16.2 10.6,22 18.8,19.2" fill="#8B5CF6"/>` +
+      `<polygon points="15.5,2 6.5,6.8 10.8,9.8" fill="#C4B5FD"/>` +
       `</svg>`;
     return "data:image/svg+xml," + encodeURIComponent(svg);
+  }
+
+  function createObsidianSVG(doc, size = 16) {
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.display = "block";
+    svg.style.flexShrink = "0";
+    const polys = [
+      ["15.5,2 6.5,6.8 4.2,16.2 10.6,22 18.8,19.2 20.2,10.2", "#6C31E3"],
+      ["15.5,2 10.8,9.8 18.8,19.2 20.2,10.2", "#A882FF"],
+      ["10.8,9.8 4.2,16.2 10.6,22 18.8,19.2", "#8B5CF6"],
+      ["15.5,2 6.5,6.8 10.8,9.8", "#C4B5FD"],
+    ];
+    for (const [points, fill] of polys) {
+      const p = doc.createElementNS(SVG_NS, "polygon");
+      p.setAttribute("points", points);
+      p.setAttribute("fill", fill);
+      svg.appendChild(p);
+    }
+    return svg;
   }
 
   function shortcutFor(kind, slot) {
@@ -108,16 +196,135 @@
     return "";
   }
 
+  function sanitizeFontFamily(val) {
+    return String(val || "")
+      .replace(/[;{}<>]/g, "")
+      .trim()
+      .slice(0, 160);
+  }
+
+  function primaryFontName(fontSpec) {
+    const first = String(fontSpec || "").split(",")[0] || "";
+    return first.replace(/^["'\s]+|["'\s]+$/g, "");
+  }
+
   // ── state ──────────────────────────────────────────────────────────────────
-  const attached = new Map(); // instanceID -> { editor, cleanup }
+  const attached = new Map(); // instanceID -> { editor, refresh, cleanup }
   const popupOwner = new WeakMap(); // XUL menupopup -> latest EditorInstance
   const popupListeners = []; // [popup, handler]
   const prefObservers = [];
+  const pronAudioCache = new Map(); // key -> blobUrl
+  let activePronAudio = null;
+  let systemFontsCache = null;
+  let systemFontsLower = null;
   let origRegister = null;
   let patchedRegister = null;
   let alive = false;
   let readerHandler = null;
   let prefPaneID = null;
+
+  // ── system fonts & per-note font map ───────────────────────────────────────
+  function getSystemFonts() {
+    if (systemFontsCache) return systemFontsCache;
+    try {
+      const fe = Cc["@mozilla.org/gfx/fontenumerator;1"].getService(Ci.nsIFontEnumerator);
+      const list = fe.EnumerateAllFonts() || [];
+      const uniq = [...new Set(list.map((s) => String(s || "").trim()).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b)
+      );
+      systemFontsCache = uniq;
+      systemFontsLower = new Set(uniq.map((s) => s.toLowerCase()));
+    } catch (e) {
+      log("font enumeration unavailable:", e);
+      systemFontsCache = [];
+      systemFontsLower = new Set();
+    }
+    return systemFontsCache;
+  }
+
+  function isFontInstalledLocally(familyName) {
+    if (!familyName) return true;
+    getSystemFonts();
+    return !!(systemFontsLower && systemFontsLower.has(familyName.toLowerCase()));
+  }
+
+  function getPerNoteFontMap() {
+    try {
+      const raw = String(getPref("font.perNote") || "{}");
+      const obj = JSON.parse(raw);
+      return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savePerNoteFontMap(map) {
+    try {
+      setPref("font.perNote", JSON.stringify(map || {}));
+    } catch (e) {
+      logError(e);
+    }
+  }
+
+  function getPerNoteFont(itemKey) {
+    if (!itemKey) return "";
+    const map = getPerNoteFontMap();
+    return sanitizeFontFamily(map[itemKey] || "");
+  }
+
+  function setPerNoteFont(itemKey, fontVal) {
+    if (!itemKey) return;
+    const map = getPerNoteFontMap();
+    const clean = sanitizeFontFamily(fontVal);
+    if (clean) map[itemKey] = clean;
+    else delete map[itemKey];
+    savePerNoteFontMap(map);
+  }
+
+  function clearAllPerNoteFonts() {
+    savePerNoteFontMap({});
+  }
+
+  function effectiveFontForEditor(editor) {
+    const key = editor?._item?.key || "";
+    const perNote = getPerNoteFont(key);
+    if (perNote) return { family: perNote, isPerNote: true };
+    const globalFont = sanitizeFontFamily(getPref("font.family") || "");
+    return { family: globalFont, isPerNote: false };
+  }
+
+  function ensureGoogleFont(doc, fontSpec) {
+    if (isDead(doc) || !doc.head) return;
+    const existing = doc.getElementById(GFONT_ID);
+    if (!getPref("font.googleFontsFallback") || !fontSpec) {
+      if (existing) existing.remove();
+      return;
+    }
+    const primary = primaryFontName(fontSpec);
+    if (!primary || isFontInstalledLocally(primary)) {
+      if (existing) existing.remove();
+      return;
+    }
+    const curated = CURATED_FONTS.find((f) => f.google && f.label.toLowerCase() === primary.toLowerCase());
+    let query = curated ? curated.google : null;
+    if (!query && /^[A-Za-z0-9 ]{2,40}$/.test(primary)) {
+      const generic = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-monospace"]);
+      if (!generic.has(primary.toLowerCase())) {
+        query = `${primary.replace(/\s+/g, "+")}:ital,wght@0,400;0,600;0,700;1,400`;
+      }
+    }
+    if (!query) {
+      if (existing) existing.remove();
+      return;
+    }
+    const href = `https://fonts.googleapis.com/css2?family=${query}&display=swap`;
+    if (existing && existing.getAttribute("href") === href) return;
+    const link = existing || doc.createElement("link");
+    link.id = GFONT_ID;
+    link.rel = "stylesheet";
+    link.href = href;
+    if (!existing) doc.head.appendChild(link);
+  }
 
   // ── ProseMirror access ─────────────────────────────────────────────────────
   function getCore(editor) {
@@ -136,14 +343,25 @@
   }
 
   /**
-   * Apply (or remove, when color is null) a text-color / background-color mark to the
+   * Apply (or remove, when color is null) a textColor / backgroundColor / underline mark to the
    * current selection using the editor's native plugin; fall back to a raw ProseMirror
    * transaction if the plugin API is unavailable in this Zotero build.
    */
   function applyMark(editor, kind, color) {
     if (!canEdit(editor)) return false;
     const core = getCore(editor);
-    const plugin = kind === "text" ? core.pluginState?.textColor : core.pluginState?.highlightColor;
+    const pluginRaw =
+      kind === "text"
+        ? core.pluginState?.textColor
+        : kind === "bg"
+        ? core.pluginState?.highlightColor
+        : core.pluginState?.underlineColor;
+    const plugin =
+      pluginRaw && typeof pluginRaw.setColor === "function"
+        ? pluginRaw
+        : pluginRaw?.state && typeof pluginRaw.state.setColor === "function"
+        ? pluginRaw.state
+        : null;
     try {
       if (plugin && typeof plugin.setColor === "function" && typeof plugin.removeColor === "function") {
         if (color) plugin.setColor(color);
@@ -158,11 +376,12 @@
       const win = editor._iframeWindow;
       const view = core.view;
       const state = view.state;
-      const type = state.schema.marks[kind === "text" ? "textColor" : "backgroundColor"];
+      const markName = kind === "text" ? "textColor" : kind === "bg" ? "backgroundColor" : "underline";
+      const type = state.schema.marks[markName];
       if (!type) return false;
       let tr = state.tr;
       const { from, to, empty } = state.selection;
-      const mk = () => type.create(Cu.cloneInto({ color }, win));
+      const mk = () => type.create(Cu.cloneInto({ color: color || "" }, win));
       if (empty) {
         tr = color ? tr.addStoredMark(mk()) : tr.removeStoredMark(type);
       } else {
@@ -182,18 +401,244 @@
     if (action.clear === "all") {
       applyMark(editor, "text", null);
       applyMark(editor, "bg", null);
+      applyMark(editor, "underline", null);
     } else if (action.clear === "bg") {
       applyMark(editor, "bg", null);
     } else if (action.clear === "text") {
       applyMark(editor, "text", null);
+    } else if (action.clear === "underline") {
+      applyMark(editor, "underline", null);
     } else {
       const { hex } = slotInfo(action.slot);
-      applyMark(editor, action.kind, action.kind === "bg" ? bgColor(hex) : hex);
+      const val = action.kind === "bg" ? bgColor(hex) : hex;
+      applyMark(editor, action.kind, val);
+    }
+  }
+
+  // ── Task list helper (compatible with Better Notes "[ ] " bullet convention) ──
+  function getTaskItemInfo(state) {
+    try {
+      const { $from } = state.selection;
+      for (let d = $from.depth; d >= 1; d--) {
+        if ($from.node(d).type.name === "listItem") {
+          const liNode = $from.node(d);
+          const para = liNode.firstChild;
+          if (!para || !para.isTextblock) return null;
+          const paraContentStart = $from.start(d) + 1;
+          const text = para.textContent || "";
+          const m = /^(\[[ xX]\]\s+|[☐☑]\s+)/.exec(text);
+          return { liDepth: d, paraContentStart, markerMatch: m };
+        }
+      }
+    } catch (_) {
+      /* ignore */
+    }
+    return null;
+  }
+
+  function toggleTaskList(editor) {
+    if (!canEdit(editor)) return;
+    const core = getCore(editor);
+    const view = core?.view;
+    if (!view) return;
+    try {
+      view.focus();
+      const info = getTaskItemInfo(view.state);
+      if (info && info.markerMatch) {
+        const len = info.markerMatch[0].length;
+        view.dispatch(view.state.tr.delete(info.paraContentStart, info.paraContentStart + len));
+        return;
+      }
+      if (!info) {
+        core.pluginState?.menu?.bulletList?.run?.();
+      }
+      const after = getTaskItemInfo(view.state);
+      if (after && !after.markerMatch) {
+        view.dispatch(view.state.tr.insertText("[ ] ", after.paraContentStart));
+      }
+    } catch (e) {
+      logError(e);
+    }
+  }
+
+  // ── 5-tier Studio Audio Pronunciation Engine (mirrors Obsidian companion) ──
+  function cleanPronounceWord(raw) {
+    return String(raw || "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/\([^)]*\)/g, "")
+      .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120);
+  }
+
+  async function fetchAudioBlobUrl(hostWin, url) {
+    try {
+      const xhr = await Zotero.HTTP.request("GET", url, {
+        responseType: "arraybuffer",
+        timeout: 7000,
+        headers: { "User-Agent": "Mozilla/5.0" },
+        successCodes: [200],
+      });
+      const buf = xhr && xhr.response;
+      if (buf && buf.byteLength > 400) {
+        const blob = new hostWin.Blob([buf], { type: "audio/mpeg" });
+        return hostWin.URL.createObjectURL(blob);
+      }
+    } catch (_) {
+      /* try next tier */
+    }
+    return null;
+  }
+
+  async function pronounceText(rawText, triggerEl, editorWin) {
+    const clean = cleanPronounceWord(rawText);
+    if (!clean) return false;
+    const accent = getPref("pronunciation.accent") === "gb" ? "gb" : "us";
+    const key = `${accent}:${clean.toLowerCase()}`;
+    const hostWin = Zotero.getMainWindow() || editorWin;
+    if (isDead(hostWin)) return false;
+
+    if (activePronAudio) {
+      try {
+        activePronAudio.pause();
+        activePronAudio.currentTime = 0;
+      } catch (_) {
+        /* ignore */
+      }
+      activePronAudio = null;
+    }
+
+    const markBusy = (on) => {
+      try {
+        if (triggerEl && !isDead(triggerEl) && triggerEl.classList) {
+          triggerEl.classList.toggle(`${NS}-speaking`, on);
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    };
+    markBusy(true);
+
+    const playBlob = (blobUrl) =>
+      new Promise((resolve, reject) => {
+        try {
+          const audio = new hostWin.Audio(blobUrl);
+          activePronAudio = audio;
+          audio.onended = () => {
+            if (activePronAudio === audio) activePronAudio = null;
+            markBusy(false);
+            resolve(true);
+          };
+          audio.onerror = (e) => {
+            if (activePronAudio === audio) activePronAudio = null;
+            markBusy(false);
+            reject(e);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch((e) => {
+              if (activePronAudio === audio) activePronAudio = null;
+              markBusy(false);
+              reject(e);
+            });
+          }
+        } catch (e) {
+          markBusy(false);
+          reject(e);
+        }
+      });
+
+    try {
+      if (pronAudioCache.has(key)) {
+        await playBlob(pronAudioCache.get(key));
+        return true;
+      }
+
+      let blobUrl = null;
+      const lower = clean.toLowerCase();
+      const singleWord = /^[a-z]+(?:-[a-z]+)?$/.test(lower);
+      if (singleWord) {
+        // Tier 1 & 2: Google Dictionary & Oxford Studio MP3
+        for (const u of [
+          `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${encodeURIComponent(lower)}--_${accent}_1.mp3`,
+          `https://ssl.gstatic.com/dictionary/static/sounds/oxford/${encodeURIComponent(lower)}--_${accent}_1.mp3`,
+          accent !== "us"
+            ? `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${encodeURIComponent(lower)}--_us_1.mp3`
+            : null,
+        ].filter(Boolean)) {
+          blobUrl = await fetchAudioBlobUrl(hostWin, u);
+          if (blobUrl) break;
+        }
+
+        // Tier 3: Free Dictionary API
+        if (!blobUrl) {
+          try {
+            const jxhr = await Zotero.HTTP.request(
+              "GET",
+              `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(lower)}`,
+              { timeout: 6000, successCodes: [200] }
+            );
+            const entries = JSON.parse(jxhr.responseText || "[]");
+            if (Array.isArray(entries)) {
+              const prefRe = accent === "gb" ? /(?:uk|gb)\.mp3/i : /us\.mp3/i;
+              let audioUrl = "";
+              for (const entry of entries) {
+                for (const ph of entry.phonetics || []) {
+                  if (ph.audio && prefRe.test(ph.audio)) {
+                    audioUrl = ph.audio;
+                    break;
+                  }
+                  if (ph.audio && !audioUrl) audioUrl = ph.audio;
+                }
+                if (audioUrl && prefRe.test(audioUrl)) break;
+              }
+              if (audioUrl) blobUrl = await fetchAudioBlobUrl(hostWin, audioUrl);
+            }
+          } catch (_) {
+            /* try next tier */
+          }
+        }
+      }
+
+      // Tier 4: Google Neural TTS MP3 (covers rare words & multi-word phrases)
+      if (!blobUrl) {
+        const tl = accent === "gb" ? "en-GB" : "en";
+        blobUrl = await fetchAudioBlobUrl(
+          hostWin,
+          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(clean)}`
+        );
+      }
+
+      if (blobUrl) {
+        pronAudioCache.set(key, blobUrl);
+        await playBlob(blobUrl);
+        return true;
+      }
+
+      // Tier 5: Offline speechSynthesis fallback
+      const synthWin = hostWin.speechSynthesis ? hostWin : editorWin;
+      if (synthWin && !isDead(synthWin) && synthWin.speechSynthesis && synthWin.SpeechSynthesisUtterance) {
+        synthWin.speechSynthesis.cancel();
+        const utt = new synthWin.SpeechSynthesisUtterance(clean);
+        utt.lang = accent === "gb" ? "en-GB" : "en-US";
+        utt.onend = () => markBusy(false);
+        utt.onerror = () => markBusy(false);
+        synthWin.speechSynthesis.speak(utt);
+        return true;
+      }
+
+      markBusy(false);
+      return false;
+    } catch (e) {
+      markBusy(false);
+      log("pronunciation failed:", e);
+      return false;
     }
   }
 
   // ── CSS injected into the note-editor iframe ───────────────────────────────
-  function buildCSS() {
+  function buildCSS(editor) {
     let prose = "";
     if (getPref("prose.enabled")) {
       const c = validHex(getPref("prose.color"), "#B0B4BC");
@@ -211,41 +656,212 @@
           : "");
       prose = getPref("prose.scope") === "always" ? rules : `@media (prefers-color-scheme: dark) {\n${rules}}\n`;
     }
-    const bar = `
+
+    const effFont = effectiveFontForEditor(editor);
+    const fontSize = Math.max(0, parseInt(getPref("font.size"), 10) || 0);
+    let typography = "";
+    if (effFont.family) {
+      typography +=
+        `:root { --font-family: ${effFont.family}; }\n` +
+        `.primary-editor { font-family: ${effFont.family} !important; }\n`;
+    }
+    if (fontSize >= 9 && fontSize <= 36) {
+      typography += `:root { --font-size: ${fontSize}px; }\n.primary-editor { font-size: ${fontSize}px; }\n`;
+    }
+
+    const uThick = String(getPref("underline.thickness") || "2px").replace(/[^0-9.a-z%]/gi, "") || "2px";
+    const underlineCSS =
+      `.primary-editor u[style*="text-decoration-color"] {\n` +
+      `  text-decoration-thickness: ${uThick};\n` +
+      `  text-underline-offset: 2px;\n` +
+      `}\n`;
+
+    const uiCSS = `
+/* Compact toolbar protection — keeps native buttons from wrapping on narrow panes */
+.toolbar { flex-wrap: nowrap !important; }
+.toolbar .start, .toolbar .end { flex-wrap: nowrap; align-items: center; }
+@media (max-width: 440px) {
+  .toolbar { gap: 1px; padding-inline: 2px; }
+  .toolbar .toolbar-button { min-width: 24px; padding: 0 2px; }
+}
+#${BTN_ID}, #${FONT_BTN_ID} {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; width: 26px; height: 26px; padding: 0; margin: 0 1px;
+  gap: 4px; font-size: 12px; white-space: nowrap; color: var(--fill-primary);
+  border-radius: 5px;
+}
+#${BTN_ID}.${NS}-with-label { width: auto; padding: 0 6px; }
+#${FONT_BTN_ID} {
+  font: 700 13px/1 Georgia, "Times New Roman", serif;
+  position: relative;
+}
+#${FONT_BTN_ID}.${NS}-has-override::after {
+  content: ""; position: absolute; left: 6px; right: 6px; bottom: 3px; height: 2px;
+  border-radius: 1px; background: #2EA8E5;
+}
+
+/* Floating quick-swatch bar */
 #${BAR_ID} {
-  position: fixed; z-index: 2147483000; display: none; align-items: center; gap: 4px;
+  position: fixed; z-index: 2147483000; display: none; align-items: center; gap: 3px;
   padding: 4px 7px; border-radius: 999px; user-select: none; -moz-user-select: none;
   background: rgba(250, 250, 252, 0.97); border: 1px solid rgba(0, 0, 0, 0.14);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); font: 11px/1 system-ui, sans-serif;
 }
 #${BAR_ID}.${NS}-visible { display: inline-flex; }
+#${BAR_ID} .${NS}-modes {
+  display: inline-flex; align-items: center; gap: 1px; padding: 1px;
+  border-radius: 999px; background: rgba(0, 0, 0, 0.06);
+}
+#${BAR_ID} .${NS}-mode-btn {
+  height: 20px; min-width: 21px; padding: 0 4px; border-radius: 999px; border: 1px solid transparent;
+  background: transparent; cursor: pointer; font: 700 11px/1 system-ui, sans-serif; color: #555;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#${BAR_ID} .${NS}-mode-btn:hover { color: #111; }
+#${BAR_ID} .${NS}-mode-btn.${NS}-active {
+  background: rgba(46, 168, 229, 0.18); border-color: rgba(46, 168, 229, 0.55); color: #0c78b3;
+}
 #${BAR_ID} .${NS}-dot {
   width: 18px; height: 18px; border-radius: 50%; padding: 0; margin: 0; cursor: pointer;
   border: 1px solid rgba(0, 0, 0, 0.30); display: inline-flex; align-items: center; justify-content: center;
-  font: 600 9px/1 system-ui, sans-serif; transition: transform 0.08s ease;
+  font: 600 9px/1 system-ui, sans-serif; transition: transform 0.08s ease; box-sizing: border-box;
 }
 #${BAR_ID} .${NS}-dot:hover { transform: scale(1.18); }
 #${BAR_ID} .${NS}-dot.${NS}-bgmode { border-width: 2px; }
+#${BAR_ID} .${NS}-dot.${NS}-umode {
+  background: rgba(0, 0, 0, 0.05); color: #222; border-color: rgba(0, 0, 0, 0.16);
+  text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 1px;
+  font-weight: 700; font-size: 10px;
+}
 #${BAR_ID} .${NS}-sep { width: 1px; height: 16px; background: rgba(0, 0, 0, 0.15); margin: 0 2px; }
 #${BAR_ID} .${NS}-tool {
-  height: 20px; min-width: 20px; padding: 0 4px; border-radius: 10px; border: 1px solid transparent;
+  height: 20px; min-width: 22px; padding: 0 4px; border-radius: 8px; border: 1px solid transparent;
   background: transparent; cursor: pointer; font: 600 11px/1 system-ui, sans-serif; color: #333;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-#${BAR_ID} .${NS}-tool:hover { background: rgba(0, 0, 0, 0.08); }
+#${BAR_ID} .${NS}-tool:hover, #${BAR_ID} .${NS}-tool.${NS}-active { background: rgba(0, 0, 0, 0.09); }
+#${BAR_ID} .${NS}-tool.${NS}-speaking {
+  background: rgba(46, 168, 229, 0.25); border-color: #2EA8E5; animation: ${NS}Pulse 0.8s ease-in-out infinite;
+}
+@keyframes ${NS}Pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+
+/* Popovers (Aa Text Formatting & F Font Picker) */
+#${FMT_POP_ID}, #${FONT_POP_ID} {
+  position: fixed; z-index: 2147483001; display: none; flex-direction: column;
+  background: rgba(252, 252, 254, 0.99); color: #222;
+  border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  font: 12.5px/1.3 system-ui, -apple-system, sans-serif; user-select: none; -moz-user-select: none;
+}
+#${FMT_POP_ID}.${NS}-visible, #${FONT_POP_ID}.${NS}-visible { display: flex; }
+#${FMT_POP_ID} { width: 192px; padding: 6px; gap: 3px; }
+#${FMT_POP_ID} .${NS}-fmt-row { display: flex; justify-content: space-around; gap: 2px; }
+#${FMT_POP_ID} .${NS}-fmt-btn {
+  flex: 1; height: 26px; border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: inherit; cursor: pointer; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#${FMT_POP_ID} .${NS}-fmt-btn:hover { background: rgba(0, 0, 0, 0.08); }
+#${FMT_POP_ID} .${NS}-fmt-btn.${NS}-active {
+  background: rgba(46, 168, 229, 0.20); border-color: rgba(46, 168, 229, 0.55); color: #0c78b3;
+}
+#${FMT_POP_ID} .${NS}-fmt-sep, #${FONT_POP_ID} .${NS}-fmt-sep {
+  height: 1px; background: rgba(0, 0, 0, 0.12); margin: 3px 2px;
+}
+#${FMT_POP_ID} .${NS}-fmt-item {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px;
+  border: none; border-radius: 5px; background: transparent; color: inherit;
+  cursor: pointer; text-align: left; font: 12.5px/1.25 system-ui, sans-serif;
+}
+#${FMT_POP_ID} .${NS}-fmt-item:hover { background: rgba(0, 0, 0, 0.08); }
+#${FMT_POP_ID} .${NS}-fmt-check { width: 12px; display: inline-block; font-size: 11px; opacity: 0.85; }
+
+/* Font Picker Popover */
+#${FONT_POP_ID} { width: 256px; max-height: 380px; padding: 7px; gap: 5px; }
+#${FONT_POP_ID} .${NS}-f-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#${FONT_POP_ID} .${NS}-f-seg {
+  display: inline-flex; background: rgba(0, 0, 0, 0.07); border-radius: 6px; padding: 2px; gap: 2px;
+}
+#${FONT_POP_ID} .${NS}-f-seg button {
+  border: none; border-radius: 4px; padding: 3px 7px; font-size: 11px; font-weight: 600;
+  background: transparent; color: inherit; cursor: pointer;
+}
+#${FONT_POP_ID} .${NS}-f-seg button.${NS}-active { background: #2EA8E5; color: #fff; }
+#${FONT_POP_ID} .${NS}-f-size { display: inline-flex; align-items: center; gap: 2px; }
+#${FONT_POP_ID} .${NS}-f-size button {
+  min-width: 24px; height: 22px; padding: 0 4px; border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.16); background: transparent; color: inherit;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+}
+#${FONT_POP_ID} .${NS}-f-size button:hover { background: rgba(0, 0, 0, 0.08); }
+#${FONT_POP_ID} .${NS}-f-search {
+  width: 100%; box-sizing: border-box; padding: 4px 7px; border-radius: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.18); background: rgba(0, 0, 0, 0.03);
+  color: inherit; font-size: 12px; outline: none;
+}
+#${FONT_POP_ID} .${NS}-f-list {
+  overflow-y: auto; max-height: 220px; display: flex; flex-direction: column; gap: 1px;
+}
+#${FONT_POP_ID} .${NS}-f-sec {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  opacity: 0.55; padding: 4px 6px 2px;
+}
+#${FONT_POP_ID} .${NS}-f-opt {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 4px 7px; border: none; border-radius: 5px; background: transparent;
+  color: inherit; cursor: pointer; text-align: left; font-size: 13px;
+}
+#${FONT_POP_ID} .${NS}-f-opt:hover { background: rgba(0, 0, 0, 0.08); }
+#${FONT_POP_ID} .${NS}-f-opt.${NS}-active { background: rgba(46, 168, 229, 0.18); color: #0c78b3; font-weight: 600; }
+#${FONT_POP_ID} .${NS}-f-foot { display: flex; gap: 4px; align-items: center; }
+#${FONT_POP_ID} .${NS}-f-foot button {
+  flex: 1; padding: 4px 6px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.16);
+  background: transparent; color: inherit; font-size: 11px; cursor: pointer;
+}
+#${FONT_POP_ID} .${NS}-f-foot button:hover { background: rgba(0, 0, 0, 0.08); }
+
+/* Non-blocking subtle inline notice pill (replaces giant OS ProgressWindow popup) */
+#${NOTICE_ID} {
+  position: fixed; right: 12px; bottom: 12px; z-index: 2147483002; pointer-events: none;
+  padding: 5px 10px; border-radius: 999px; font: 600 11.5px/1.2 system-ui, sans-serif;
+  background: rgba(30, 32, 38, 0.94); color: #e8eaef; border: 1px solid rgba(168, 130, 255, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); opacity: 0; transition: opacity 0.18s ease;
+}
+#${NOTICE_ID}.${NS}-visible { opacity: 1; }
+
 @media (prefers-color-scheme: dark) {
   #${BAR_ID} { background: rgba(30, 32, 38, 0.97); border-color: #484c58; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
+  #${BAR_ID} .${NS}-modes { background: rgba(255, 255, 255, 0.07); }
+  #${BAR_ID} .${NS}-mode-btn { color: #a8adb8; }
+  #${BAR_ID} .${NS}-mode-btn:hover { color: #fff; }
+  #${BAR_ID} .${NS}-mode-btn.${NS}-active { background: rgba(46, 168, 229, 0.25); color: #7cd4ff; }
   #${BAR_ID} .${NS}-dot { border-color: rgba(255, 255, 255, 0.28); }
+  #${BAR_ID} .${NS}-dot.${NS}-umode { background: rgba(255, 255, 255, 0.08); color: #e6e8ee; border-color: rgba(255, 255, 255, 0.22); }
   #${BAR_ID} .${NS}-sep { background: rgba(255, 255, 255, 0.18); }
   #${BAR_ID} .${NS}-tool { color: #e2e4e9; }
-  #${BAR_ID} .${NS}-tool:hover { background: rgba(255, 255, 255, 0.10); }
+  #${BAR_ID} .${NS}-tool:hover, #${BAR_ID} .${NS}-tool.${NS}-active { background: rgba(255, 255, 255, 0.12); }
+  #${FMT_POP_ID}, #${FONT_POP_ID} {
+    background: rgba(33, 35, 42, 0.98); color: #e4e6ec;
+    border-color: #484c58; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+  }
+  #${FMT_POP_ID} .${NS}-fmt-btn:hover, #${FMT_POP_ID} .${NS}-fmt-item:hover,
+  #${FONT_POP_ID} .${NS}-f-opt:hover, #${FONT_POP_ID} .${NS}-f-size button:hover,
+  #${FONT_POP_ID} .${NS}-f-foot button:hover { background: rgba(255, 255, 255, 0.10); }
+  #${FMT_POP_ID} .${NS}-fmt-btn.${NS}-active, #${FONT_POP_ID} .${NS}-f-opt.${NS}-active {
+    background: rgba(46, 168, 229, 0.24); color: #7cd4ff;
+  }
+  #${FMT_POP_ID} .${NS}-fmt-sep, #${FONT_POP_ID} .${NS}-fmt-sep { background: rgba(255, 255, 255, 0.14); }
+  #${FONT_POP_ID} .${NS}-f-seg { background: rgba(255, 255, 255, 0.08); }
+  #${FONT_POP_ID} .${NS}-f-search {
+    border-color: rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.25); color: #f0f2f6;
+  }
+  #${FONT_POP_ID} .${NS}-f-size button, #${FONT_POP_ID} .${NS}-f-foot button { border-color: rgba(255, 255, 255, 0.18); }
 }
-#${BTN_ID} { width: auto; min-width: 28px; padding: 0 6px; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--fill-primary); }
-#${BTN_ID}.${NS}-icon-only { padding: 0; width: 28px; }
 `;
-    return prose + bar;
+    return prose + typography + underlineCSS + uiCSS;
   }
 
-  function injectCSS(doc) {
+  function injectCSS(doc, editor) {
     if (isDead(doc) || !doc.head) return;
     let style = doc.getElementById(STYLE_ID);
     if (!style) {
@@ -253,15 +869,45 @@
       style.id = STYLE_ID;
       doc.head.appendChild(style);
     }
-    style.textContent = buildCSS();
+    style.textContent = buildCSS(editor);
+    const eff = effectiveFontForEditor(editor);
+    ensureGoogleFont(doc, eff.family);
+    const fBtn = doc.getElementById(FONT_BTN_ID);
+    if (fBtn) {
+      fBtn.classList.toggle(`${NS}-has-override`, eff.isPerNote);
+      fBtn.title = eff.family
+        ? `Note Font: ${primaryFontName(eff.family)}${eff.isPerNote ? " (this note)" : " (default)"} — click to change`
+        : "Note Font (Zotero default) — click to choose font or size";
+    }
   }
 
-  // ── floating quick-swatch bar ──────────────────────────────────────────────
+  function showInlineNotice(doc, text, ms = 1800) {
+    if (isDead(doc) || !doc.body) return;
+    let el = doc.getElementById(NOTICE_ID);
+    if (!el) {
+      el = doc.createElement("div");
+      el.id = NOTICE_ID;
+      doc.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add(`${NS}-visible`);
+    if (el._tntTimer) doc.defaultView?.clearTimeout(el._tntTimer);
+    el._tntTimer = doc.defaultView?.setTimeout(() => {
+      if (!isDead(el)) el.classList.remove(`${NS}-visible`);
+    }, ms);
+  }
+
+  // ── floating quick-swatch bar + Aa Format Text popover ─────────────────────
   function createBar(editor, win, doc) {
     const bar = doc.createElement("div");
     bar.id = BAR_ID;
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "Taxonomy colors");
+    bar.setAttribute("aria-label", "Taxonomy colors and formatting");
+
+    const fmtPop = doc.createElement("div");
+    fmtPop.id = FMT_POP_ID;
+    fmtPop.setAttribute("role", "menu");
+    fmtPop.setAttribute("aria-label", "Text formatting");
 
     const stop = (e) => {
       e.preventDefault();
@@ -269,25 +915,180 @@
     };
     bar.addEventListener("mousedown", stop, true);
     bar.addEventListener("mouseup", (e) => e.stopPropagation(), true);
+    fmtPop.addEventListener("mousedown", stop, true);
+    fmtPop.addEventListener("mouseup", (e) => e.stopPropagation(), true);
+
+    const hideFmt = () => {
+      fmtPop.classList.remove(`${NS}-visible`);
+      bar.querySelector(`.${NS}-aa-btn`)?.classList.remove(`${NS}-active`);
+    };
+
+    const renderFmtMenu = () => {
+      while (fmtPop.firstChild) fmtPop.firstChild.remove();
+      const core = getCore(editor);
+      const menu = core?.pluginState?.menu;
+      if (!menu) return;
+
+      const makeInlineRow = (specs) => {
+        const row = doc.createElement("div");
+        row.className = `${NS}-fmt-row`;
+        for (const sp of specs) {
+          const b = doc.createElement("button");
+          b.type = "button";
+          b.className = `${NS}-fmt-btn` + (menu[sp.key]?.isActive ? ` ${NS}-active` : "");
+          b.title = sp.title;
+          if (sp.style) b.style.cssText = sp.style;
+          b.textContent = sp.text;
+          b.addEventListener("click", (e) => {
+            stop(e);
+            try {
+              menu[sp.key]?.run?.();
+            } catch (err) {
+              logError(err);
+            }
+            renderFmtMenu();
+          });
+          row.appendChild(b);
+        }
+        return row;
+      };
+
+      fmtPop.appendChild(
+        makeInlineRow([
+          { key: "strong", text: "B", title: "Bold", style: "font-weight:800" },
+          { key: "em", text: "I", title: "Italic", style: "font-style:italic;font-family:Georgia,serif" },
+          { key: "underline", text: "U", title: "Underline", style: "text-decoration:underline" },
+          { key: "strike", text: "S", title: "Strikethrough", style: "text-decoration:line-through" },
+        ])
+      );
+      fmtPop.appendChild(
+        makeInlineRow([
+          { key: "subscript", text: "X₂", title: "Subscript" },
+          { key: "superscript", text: "X²", title: "Superscript" },
+          { key: "code", text: "</>", title: "Inline Monospace / Code", style: "font-family:monospace;font-size:11.5px" },
+        ])
+      );
+
+      const sep = doc.createElement("div");
+      sep.className = `${NS}-fmt-sep`;
+      fmtPop.appendChild(sep);
+
+      const taskActive = !!(core?.view && getTaskItemInfo(core.view.state)?.markerMatch);
+      const blocks = [
+        { key: "heading1", label: "Heading 1", style: "font-size:15px;font-weight:700" },
+        { key: "heading2", label: "Heading 2", style: "font-size:13.5px;font-weight:700" },
+        { key: "heading3", label: "Heading 3", style: "font-size:12.5px;font-weight:700" },
+        { key: "paragraph", label: "Paragraph" },
+        { key: "codeBlock", label: "Monospaced", style: "font-family:monospace" },
+        { key: "bulletList", label: "• Bulleted List" },
+        { key: "__todoList", label: "☑ To-do List", active: taskActive, run: () => toggleTaskList(editor) },
+        { key: "orderedList", label: "1. Numbered List" },
+        { key: "blockquote", label: "│ Block Quote" },
+        { key: "math_display", label: "𝑓 Math Block" },
+      ];
+
+      for (const blk of blocks) {
+        const isAct = blk.key === "__todoList" ? blk.active : !!menu[blk.key]?.isActive;
+        const btn = doc.createElement("button");
+        btn.type = "button";
+        btn.className = `${NS}-fmt-item`;
+        const chk = doc.createElement("span");
+        chk.className = `${NS}-fmt-check`;
+        chk.textContent = isAct ? "✓" : "";
+        const lbl = doc.createElement("span");
+        lbl.textContent = blk.label;
+        if (blk.style) lbl.style.cssText = blk.style;
+        btn.append(chk, lbl);
+        btn.addEventListener("click", (e) => {
+          stop(e);
+          try {
+            if (blk.run) blk.run();
+            else menu[blk.key]?.run?.();
+          } catch (err) {
+            logError(err);
+          }
+          hideFmt();
+        });
+        fmtPop.appendChild(btn);
+      }
+
+      if (menu.clearFormatting) {
+        const sep2 = doc.createElement("div");
+        sep2.className = `${NS}-fmt-sep`;
+        fmtPop.appendChild(sep2);
+        const clr = doc.createElement("button");
+        clr.type = "button";
+        clr.className = `${NS}-fmt-item`;
+        const chk = doc.createElement("span");
+        chk.className = `${NS}-fmt-check`;
+        const lbl = doc.createElement("span");
+        lbl.textContent = "Clear Formatting";
+        clr.append(chk, lbl);
+        clr.addEventListener("click", (e) => {
+          stop(e);
+          try {
+            menu.clearFormatting.run();
+          } catch (err) {
+            logError(err);
+          }
+          hideFmt();
+        });
+        fmtPop.appendChild(clr);
+      }
+    };
+
+    const toggleFmtMenu = (anchorBtn) => {
+      if (fmtPop.classList.contains(`${NS}-visible`)) {
+        hideFmt();
+        return;
+      }
+      renderFmtMenu();
+      fmtPop.classList.add(`${NS}-visible`);
+      anchorBtn.classList.add(`${NS}-active`);
+      const br = anchorBtn.getBoundingClientRect();
+      const pw = fmtPop.offsetWidth || 192;
+      const ph = fmtPop.offsetHeight || 280;
+      let left = Math.min(Math.max(4, br.left), Math.max(4, win.innerWidth - pw - 4));
+      let top = br.bottom + 6;
+      if (top + ph > win.innerHeight - 4) top = Math.max(4, br.top - ph - 6);
+      fmtPop.style.left = `${Math.round(left)}px`;
+      fmtPop.style.top = `${Math.round(top)}px`;
+    };
+
+    const getMode = () => {
+      const m = getPref("bar.mode");
+      return m === "background" ? "bg" : m === "underline" ? "underline" : "text";
+    };
 
     const render = () => {
       while (bar.firstChild) bar.firstChild.remove();
-      const mode = getPref("bar.mode") === "background" ? "bg" : "text";
+      const mode = getMode();
       const showDigits = !!getPref("bar.showDigits");
 
-      const toggle = doc.createElement("button");
-      toggle.className = `${NS}-tool`;
-      toggle.textContent = mode === "bg" ? "🖍" : "A";
-      toggle.title =
-        mode === "bg"
-          ? "Mode: background highlight (click to switch to text color)"
-          : "Mode: text color (click to switch to background highlight)";
-      toggle.addEventListener("click", (e) => {
-        stop(e);
-        setPref("bar.mode", mode === "bg" ? "text" : "background");
-        render();
-      });
-      bar.appendChild(toggle);
+      // 3-mode segmented switcher: Text Color | Highlight | Colored Underline
+      const modesWrap = doc.createElement("span");
+      modesWrap.className = `${NS}-modes`;
+      const modeSpecs = [
+        { id: "text", pref: "text", label: "A", title: "Mode: Text Color" },
+        { id: "bg", pref: "background", label: "🖍", title: "Mode: Background Highlight" },
+        { id: "underline", pref: "underline", label: "U", title: "Mode: Colored Underline", underline: true },
+      ];
+      for (const ms of modeSpecs) {
+        const mb = doc.createElement("button");
+        mb.type = "button";
+        mb.className = `${NS}-mode-btn` + (mode === ms.id ? ` ${NS}-active` : "");
+        mb.textContent = ms.label;
+        if (ms.underline) mb.style.textDecoration = "underline";
+        mb.title = ms.title;
+        mb.setAttribute("data-mode", ms.pref);
+        mb.addEventListener("click", (e) => {
+          stop(e);
+          setPref("bar.mode", ms.pref);
+          render();
+        });
+        modesWrap.appendChild(mb);
+      }
+      bar.appendChild(modesWrap);
 
       const slots = mode === "text" ? [...NUMERIC_SLOTS, "soft"] : NUMERIC_SLOTS;
       for (const s of slots) {
@@ -298,19 +1099,27 @@
         }
         const info = slotInfo(s);
         const dot = doc.createElement("button");
-        dot.className = `${NS}-dot` + (mode === "bg" ? ` ${NS}-bgmode` : "");
+        dot.type = "button";
+        dot.className =
+          `${NS}-dot` +
+          (mode === "bg" ? ` ${NS}-bgmode` : mode === "underline" ? ` ${NS}-umode` : "");
         if (mode === "bg") {
           dot.style.background = bgColor(info.hex);
           dot.style.borderColor = info.hex;
+        } else if (mode === "underline") {
+          dot.style.textDecorationColor = info.hex;
+          dot.style.borderBottom = `2.5px solid ${info.hex}`;
+          dot.textContent = showDigits ? s : "A";
         } else {
           dot.style.background = info.hex;
         }
-        if (showDigits && s !== "soft") {
+        if (mode !== "underline" && showDigits && s !== "soft") {
           dot.textContent = s;
           dot.style.color = luminance(info.hex) > 0.45 ? "#1b1b1b" : "#ffffff";
         }
         const sc = shortcutFor(mode, s);
-        dot.title = `${info.name} — ${info.label}${sc ? `  (${sc})` : ""}`;
+        const modeTag = mode === "bg" ? " [Highlight]" : mode === "underline" ? " [Underline]" : "";
+        dot.title = `${info.name}${modeTag} — ${info.label}${sc ? `  (${sc})` : ""}`;
         dot.setAttribute("aria-label", dot.title);
         dot.addEventListener("click", (e) => {
           stop(e);
@@ -323,22 +1132,57 @@
       const sep2 = doc.createElement("span");
       sep2.className = `${NS}-sep`;
       bar.appendChild(sep2);
+
+      // Aa Text Formatting dropdown button
+      if (getPref("bar.showFormatMenu")) {
+        const aaBtn = doc.createElement("button");
+        aaBtn.type = "button";
+        aaBtn.className = `${NS}-tool ${NS}-aa-btn`;
+        aaBtn.textContent = "Aa";
+        aaBtn.title = "Format Text (Bold, Italic, Headings, Lists, Math…)";
+        aaBtn.addEventListener("click", (e) => {
+          stop(e);
+          toggleFmtMenu(aaBtn);
+        });
+        bar.appendChild(aaBtn);
+      }
+
+      // Clear color / highlight / underline
       const clear = doc.createElement("button");
-      clear.className = `${NS}-tool`;
+      clear.type = "button";
+      clear.className = `${NS}-tool ${NS}-clear-btn`;
       clear.textContent = "🧹";
-      clear.title = "Clear text color and highlight  (Alt+0)";
+      clear.title = "Clear text color, highlight & colored underline  (Alt+0)";
       clear.addEventListener("click", (e) => {
         stop(e);
         runAction(editor, { clear: "all" });
         scheduleUpdate();
       });
       bar.appendChild(clear);
+
+      // Studio Audio Pronunciation button
+      if (getPref("bar.showPronounce")) {
+        const pron = doc.createElement("button");
+        pron.type = "button";
+        pron.className = `${NS}-tool ${NS}-pron-btn`;
+        pron.textContent = "🔊";
+        pron.title = "Pronounce selected word or phrase (Studio Audio)";
+        pron.addEventListener("click", (e) => {
+          stop(e);
+          const selText = win.getSelection()?.toString()?.trim() || "";
+          if (selText) pronounceText(selText, pron, win);
+        });
+        bar.appendChild(pron);
+      }
     };
 
     let mouseDown = false;
     let raf = 0;
     let rendered = false;
-    const hide = () => bar.classList.remove(`${NS}-visible`);
+    const hide = () => {
+      bar.classList.remove(`${NS}-visible`);
+      hideFmt();
+    };
 
     const update = () => {
       raf = 0;
@@ -382,31 +1226,54 @@
 
     const listeners = [
       [doc, "selectionchange", scheduleUpdate, false],
-      [doc, "mousedown", (e) => {
-        if (!bar.contains(e.target)) {
-          mouseDown = true;
-          hide();
-        }
-      }, true],
-      [doc, "mouseup", () => {
-        mouseDown = false;
-        scheduleUpdate();
-      }, true],
+      [
+        doc,
+        "mousedown",
+        (e) => {
+          if (!bar.contains(e.target) && !fmtPop.contains(e.target)) {
+            mouseDown = true;
+            hide();
+          }
+        },
+        true,
+      ],
+      [
+        doc,
+        "mouseup",
+        () => {
+          mouseDown = false;
+          scheduleUpdate();
+        },
+        true,
+      ],
+      [
+        doc,
+        "keydown",
+        (e) => {
+          if (e.key === "Escape") hideFmt();
+        },
+        true,
+      ],
       [doc, "scroll", scheduleUpdate, true],
       [win, "resize", scheduleUpdate, false],
       [win, "blur", hide, false],
     ];
     for (const [t, type, fn, cap] of listeners) t.addEventListener(type, fn, cap);
 
-    const prefObs = Zotero.Prefs.registerObserver(PREF + "bar.mode", () => {
-      rendered = false;
-      if (bar.classList.contains(`${NS}-visible`)) {
-        render();
-        rendered = true;
-      }
-    }, true);
+    const prefObs = Zotero.Prefs.registerObserver(
+      PREF + "bar.mode",
+      () => {
+        rendered = false;
+        if (bar.classList.contains(`${NS}-visible`)) {
+          render();
+          rendered = true;
+        }
+      },
+      true
+    );
 
     doc.body.appendChild(bar);
+    doc.body.appendChild(fmtPop);
     return {
       invalidate() {
         rendered = false;
@@ -427,6 +1294,257 @@
           }
         }
         bar.remove();
+        fmtPop.remove();
+      },
+    };
+  }
+
+  // ── toolbar "F" Font Picker popover ────────────────────────────────────────
+  function createFontPopover(editor, win, doc) {
+    const pop = doc.createElement("div");
+    pop.id = FONT_POP_ID;
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Choose note font");
+
+    let scope = "note"; // "note" | "all"
+    let filterText = "";
+
+    const hide = () => pop.classList.remove(`${NS}-visible`);
+
+    const applyChoice = (fontVal) => {
+      const clean = sanitizeFontFamily(fontVal);
+      if (scope === "all") {
+        setPref("font.family", clean);
+        // If current note had a per-note override, clear it so the new default shows immediately
+        if (editor?._item?.key) setPerNoteFont(editor._item.key, "");
+        refreshAll();
+      } else {
+        const key = editor?._item?.key;
+        if (key) {
+          setPerNoteFont(key, clean);
+          injectCSS(doc, editor);
+        } else {
+          setPref("font.family", clean);
+          refreshAll();
+        }
+      }
+      render();
+    };
+
+    const render = () => {
+      while (pop.firstChild) pop.firstChild.remove();
+      const eff = effectiveFontForEditor(editor);
+      const curSize = Math.max(0, parseInt(getPref("font.size"), 10) || 0);
+      const activeFamily = scope === "all" ? sanitizeFontFamily(getPref("font.family") || "") : eff.family;
+
+      // Header: Scope switcher (This Note / All Notes) + Size steppers
+      const head = doc.createElement("div");
+      head.className = `${NS}-f-head`;
+
+      const seg = doc.createElement("div");
+      seg.className = `${NS}-f-seg`;
+      for (const [id, lbl] of [
+        ["note", "This note"],
+        ["all", "All notes"],
+      ]) {
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.textContent = lbl;
+        if (scope === id) b.className = `${NS}-active`;
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          scope = id;
+          render();
+        });
+        seg.appendChild(b);
+      }
+
+      const sz = doc.createElement("div");
+      sz.className = `${NS}-f-size`;
+      const btnDec = doc.createElement("button");
+      btnDec.type = "button";
+      btnDec.textContent = "A−";
+      btnDec.title = "Decrease note font size";
+      btnDec.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const base = curSize || 14;
+        setPref("font.size", Math.max(10, base - 1));
+        refreshAll();
+        render();
+      });
+      const btnSz = doc.createElement("button");
+      btnSz.type = "button";
+      btnSz.textContent = curSize ? `${curSize}px` : "Auto";
+      btnSz.title = "Reset note font size to Zotero default";
+      btnSz.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setPref("font.size", 0);
+        refreshAll();
+        render();
+      });
+      const btnInc = doc.createElement("button");
+      btnInc.type = "button";
+      btnInc.textContent = "A+";
+      btnInc.title = "Increase note font size";
+      btnInc.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const base = curSize || 14;
+        setPref("font.size", Math.min(28, base + 1));
+        refreshAll();
+        render();
+      });
+      sz.append(btnDec, btnSz, btnInc);
+      head.append(seg, sz);
+      pop.appendChild(head);
+
+      // Filter input
+      const search = doc.createElement("input");
+      search.type = "text";
+      search.className = `${NS}-f-search`;
+      search.placeholder = "Filter or enter custom font (Enter)…";
+      search.value = filterText;
+      search.addEventListener("input", () => {
+        filterText = search.value;
+        populateList();
+      });
+      search.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && search.value.trim()) {
+          e.preventDefault();
+          const v = search.value.trim();
+          const val = v.includes(",") || v.includes('"') ? v : `"${v}", sans-serif`;
+          applyChoice(val);
+        } else if (e.key === "Escape") {
+          hide();
+        }
+      });
+      pop.appendChild(search);
+
+      const list = doc.createElement("div");
+      list.className = `${NS}-f-list`;
+      pop.appendChild(list);
+
+      const populateList = () => {
+        while (list.firstChild) list.firstChild.remove();
+        const q = filterText.trim().toLowerCase();
+        const activePrimary = primaryFontName(activeFamily).toLowerCase();
+
+        const addSection = (title, items) => {
+          if (!items.length) return;
+          const sec = doc.createElement("div");
+          sec.className = `${NS}-f-sec`;
+          sec.textContent = title;
+          list.appendChild(sec);
+          for (const it of items) {
+            const btn = doc.createElement("button");
+            btn.type = "button";
+            const itemPrimary = primaryFontName(it.value).toLowerCase();
+            const isAct = (!it.value && !activeFamily) || (itemPrimary && itemPrimary === activePrimary);
+            btn.className = `${NS}-f-opt` + (isAct ? ` ${NS}-active` : "");
+            const nameSpan = doc.createElement("span");
+            nameSpan.textContent = it.label;
+            if (it.value) nameSpan.style.fontFamily = it.value;
+            const markSpan = doc.createElement("span");
+            markSpan.textContent = isAct ? "✓" : "";
+            btn.append(nameSpan, markSpan);
+            btn.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              applyChoice(it.value);
+            });
+            list.appendChild(btn);
+          }
+        };
+
+        const curatedFiltered = CURATED_FONTS.filter((f) => !q || f.label.toLowerCase().includes(q));
+        addSection("Recommended", curatedFiltered);
+
+        const curatedNames = new Set(CURATED_FONTS.map((f) => f.label.toLowerCase()));
+        const sys = getSystemFonts()
+          .filter((name) => !curatedNames.has(name.toLowerCase()))
+          .filter((name) => !q || name.toLowerCase().includes(q))
+          .slice(0, q ? 80 : 40)
+          .map((name) => ({ label: name, value: `"${name}", sans-serif` }));
+        addSection(q ? "Installed System Fonts" : "Installed System Fonts (type to search all)", sys);
+      };
+      populateList();
+
+      // Footer actions
+      const foot = doc.createElement("div");
+      foot.className = `${NS}-f-foot`;
+      const defBtn = doc.createElement("button");
+      defBtn.type = "button";
+      defBtn.textContent = "Use Default Font";
+      defBtn.title = "Clear this note's override and follow the global Default Note Font";
+      defBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (editor?._item?.key) setPerNoteFont(editor._item.key, "");
+        injectCSS(doc, editor);
+        render();
+      });
+      const closeBtn = doc.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.textContent = "Done";
+      closeBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hide();
+      });
+      foot.append(defBtn, closeBtn);
+      pop.appendChild(foot);
+    };
+
+    const toggle = (anchorBtn) => {
+      if (pop.classList.contains(`${NS}-visible`)) {
+        hide();
+        return;
+      }
+      render();
+      pop.classList.add(`${NS}-visible`);
+      const br = anchorBtn.getBoundingClientRect();
+      const pw = pop.offsetWidth || 256;
+      const ph = pop.offsetHeight || 340;
+      const left = Math.min(Math.max(4, br.right - pw), Math.max(4, win.innerWidth - pw - 4));
+      let top = br.bottom + 6;
+      if (top + ph > win.innerHeight - 4) top = Math.max(4, br.top - ph - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      const inp = pop.querySelector(`.${NS}-f-search`);
+      if (inp) inp.focus();
+    };
+
+    const onDocDown = (e) => {
+      if (
+        pop.classList.contains(`${NS}-visible`) &&
+        !pop.contains(e.target) &&
+        e.target?.id !== FONT_BTN_ID &&
+        !e.target?.closest?.(`#${FONT_BTN_ID}`)
+      ) {
+        hide();
+      }
+    };
+    const onBlur = () => hide();
+    doc.addEventListener("mousedown", onDocDown, true);
+    win.addEventListener("blur", onBlur, false);
+    doc.body.appendChild(pop);
+
+    return {
+      toggle,
+      hide,
+      destroy() {
+        if (isDead(win)) return;
+        try {
+          doc.removeEventListener("mousedown", onDocDown, true);
+          win.removeEventListener("blur", onBlur, false);
+        } catch (_) {
+          /* ignore */
+        }
+        pop.remove();
       },
     };
   }
@@ -500,20 +1618,81 @@
     return `obsidian://${action}?${parts.join("&")}`;
   }
 
-  function launch(url) {
+  function isZoteroLaunchMocked() {
+    try {
+      const fn = Zotero.launchURL;
+      return typeof fn === "function" && !/getProtocolHandlerInfoFromOS|launchWithURI/.test(Function.prototype.toString.call(fn));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function launch(url, win) {
     log("launch", url);
+    // Allow test harnesses that stub Zotero.launchURL to intercept cleanly
+    if (Zotero.TaxonomyNotetaker?.api?._launchInterceptor) {
+      Zotero.TaxonomyNotetaker.api._launchInterceptor(url);
+      return true;
+    }
+    if (isZoteroLaunchMocked()) {
+      Zotero.launchURL(url);
+      return true;
+    }
+
+    // One-time confirmation with a real "Always open" checkbox (unlike Gecko's system-principal dialog)
+    if (/^obsidian:/i.test(url) && !getPref("obsidian.alwaysOpen")) {
+      try {
+        const check = { value: true };
+        const ok = Services.prompt.confirmCheck(
+          win || Zotero.getMainWindow() || null,
+          "Open in Obsidian",
+          "Open this link in Obsidian?",
+          "Always open obsidian:// links without asking",
+          check
+        );
+        if (!ok) return false;
+        if (check.value) setPref("obsidian.alwaysOpen", true);
+      } catch (e) {
+        logError(e);
+      }
+    }
+
+    // Direct OS protocol launch via nsIHandlerInfo.launchWithURI (same path Zotero uses for http://),
+    // which avoids Gecko's checkbox-less "Open the obsidian link with System Handler?" dialog.
+    try {
+      if (!Zotero.isWin && Zotero.Utilities?.Internal?.Environment?.clearMozillaVariables) {
+        Zotero.Utilities.Internal.Environment.clearMozillaVariables();
+      }
+      const uri = Services.io.newURI(url);
+      const svc = Cc["@mozilla.org/uriloader/external-protocol-service;1"].getService(Ci.nsIExternalProtocolService);
+      const handler = svc.getProtocolHandlerInfo(uri.scheme);
+      handler.preferredAction = Ci.nsIHandlerInfo.useSystemDefault;
+      handler.alwaysAskBeforeHandling = false;
+      if (getPref("obsidian.alwaysOpen")) {
+        try {
+          Cc["@mozilla.org/uriloader/handler-service;1"].getService(Ci.nsIHandlerService).store(handler);
+        } catch (_) {
+          /* ignore */
+        }
+      }
+      handler.launchWithURI(uri, null);
+      return true;
+    } catch (e) {
+      log("direct launchWithURI failed, falling back to Zotero.launchURL:", e);
+    }
     try {
       Zotero.launchURL(url);
-      return;
+      return true;
     } catch (e) {
       log("Zotero.launchURL failed, retrying via external protocol service:", e);
     }
     Cc["@mozilla.org/uriloader/external-protocol-service;1"]
       .getService(Ci.nsIExternalProtocolService)
       .loadURI(Services.io.newURI(url), Services.scriptSecurityManager.getSystemPrincipal());
+    return true;
   }
 
-  function toast(win, headline, body, ms = 3500) {
+  function toastError(win, headline, body, ms = 5500) {
     try {
       const pw = new Zotero.ProgressWindow({ window: win || undefined, closeOnClick: true });
       pw.changeHeadline(headline);
@@ -525,13 +1704,13 @@
     }
   }
 
-  function missingLibraryIDMessage(win) {
-    toast(
-      win,
-      "Taxonomy Note-Taker: library ID unknown",
-      "ZotFlow needs your zotero.org user ID. Sign in to Zotero sync, or enter the ID in Settings → Taxonomy Note-Taker.",
-      7000
-    );
+  function missingLibraryIDMessage(win, editorDoc) {
+    const msg = "ZotFlow needs your zotero.org user ID (sign in to Sync or set it in Settings).";
+    if (editorDoc && !isDead(editorDoc)) {
+      showInlineNotice(editorDoc, `Taxonomy Note-Taker: ${msg}`, 5000);
+    } else {
+      toastError(win, "Taxonomy Note-Taker: library ID unknown", msg, 7000);
+    }
   }
 
   async function quickSync(libraryID) {
@@ -577,22 +1756,27 @@
 
   async function openNoteInObsidian(editor) {
     const win = editor._iframeWindow?.browsingContext?.topChromeWindow || Zotero.getMainWindow();
+    const doc = editor._iframeWindow?.document;
     try {
       await flushEditor(editor);
       const item = editor._item;
       if (!item || !item.id || !item.key) {
-        toast(win, "Taxonomy Note-Taker", "Type something first so the note is saved.");
+        if (doc && !isDead(doc)) showInlineNotice(doc, "Type something first so the note is saved.", 3000);
+        else toastError(win, "Taxonomy Note-Taker", "Type something first so the note is saved.");
         return;
       }
       const lib = webLibraryID(item.libraryID);
-      if (!lib) return missingLibraryIDMessage(win);
+      if (!lib) return missingLibraryIDMessage(win, doc);
       const vault = getVault(win);
-      toast(win, "🚀 Opening note in Obsidian", vault ? `Vault: ${vault}` : "", 2500);
+      if (getPref("obsidian.showLaunchNotice") && doc && !isDead(doc)) {
+        showInlineNotice(doc, vault ? `Opening in Obsidian (${vault})…` : "Opening in Obsidian…", 1800);
+      }
       await quickSync(item.libraryID);
-      launch(obsidianURL("zotflow", { type: "open-item-note", libraryID: lib, key: item.key }, vault));
+      launch(obsidianURL("zotflow", { type: "open-item-note", libraryID: lib, key: item.key }, vault), win);
     } catch (e) {
       logError(e);
-      toast(win, "Taxonomy Note-Taker", `Could not open Obsidian: ${e.message || e}`, 6000);
+      if (doc && !isDead(doc)) showInlineNotice(doc, `Could not open Obsidian: ${e.message || e}`, 5000);
+      else toastError(win, "Taxonomy Note-Taker", `Could not open Obsidian: ${e.message || e}`, 6000);
     }
   }
 
@@ -640,7 +1824,7 @@
         }
         if (noteURL) urls.push(noteURL);
         else if (mode === "note") {
-          toast(win, "Taxonomy Note-Taker", "No citation key or parent item found for this PDF.");
+          toastError(win, "Taxonomy Note-Taker", "No citation key or parent item found for this PDF.");
           return;
         }
       }
@@ -654,11 +1838,12 @@
       const delay = Math.max(0, parseInt(getPref("reader.secondLaunchDelayMs"), 10) || 900);
       for (let i = 0; i < urls.length; i++) {
         if (i) await Zotero.Promise.delay(delay);
-        launch(urls[i]);
+        const cont = launch(urls[i], win);
+        if (cont === false) break;
       }
     } catch (e) {
       logError(e);
-      toast(win, "Taxonomy Note-Taker", `Could not open Obsidian: ${e.message || e}`, 6000);
+      toastError(win, "Taxonomy Note-Taker", `Could not open Obsidian: ${e.message || e}`, 6000);
     }
   }
 
@@ -666,16 +1851,34 @@
     if (!Zotero.Reader?.registerEventListener) return;
     readerHandler = (event) => {
       try {
-        if (!getPref("reader.enabled")) return;
         const { reader, params, append } = event;
         const key = params?.currentID || params?.ids?.[0];
-        append({
-          label: "🚀 Open in Obsidian (Note + PDF Region)",
-          onCommand: () => openReaderTarget(reader, key, "both"),
-        });
-        if (getPref("reader.extraItems")) {
-          append({ label: "📄 Open PDF Region in Obsidian", onCommand: () => openReaderTarget(reader, key, "region") });
-          append({ label: "📝 Open Literature Note in Obsidian", onCommand: () => openReaderTarget(reader, key, "note") });
+        if (getPref("reader.enabled")) {
+          append({
+            label: "Open in Obsidian (Note + PDF Region)",
+            icon: obsidianIconDataURI(),
+            onCommand: () => openReaderTarget(reader, key, "both"),
+          });
+          if (getPref("reader.extraItems")) {
+            append({ label: "📄 Open PDF Region in Obsidian", onCommand: () => openReaderTarget(reader, key, "region") });
+            append({ label: "📝 Open Literature Note in Obsidian", onCommand: () => openReaderTarget(reader, key, "note") });
+          }
+        }
+        if (getPref("reader.pronounceItem") && key) {
+          try {
+            const att = Zotero.Items.get(reader.itemID);
+            const ann = att ? Zotero.Items.getByLibraryAndKey(att.libraryID, key) : null;
+            const raw = cleanPronounceWord(ann?.annotationText || "");
+            if (raw && raw.length <= 80) {
+              const preview = raw.length > 28 ? raw.slice(0, 28) + "…" : raw;
+              append({
+                label: `🔊 Pronounce "${preview}"`,
+                onCommand: () => pronounceText(raw, null, Zotero.getMainWindow()),
+              });
+            }
+          } catch (_) {
+            /* ignore */
+          }
         }
       } catch (e) {
         logError(e);
@@ -684,29 +1887,70 @@
     Zotero.Reader.registerEventListener("createAnnotationContextMenu", readerHandler, addonID);
   }
 
-  // ── note editor toolbar button ─────────────────────────────────────────────
-  function syncToolbarButton(editor, doc) {
+  // ── note editor toolbar buttons (F Font Picker + Obsidian Gem Icon) ────────
+  function syncToolbarButtons(editor, doc, fontPopover) {
     if (isDead(doc)) return;
-    const existing = doc.getElementById(BTN_ID);
+    const end = doc.querySelector(".toolbar .end");
+
+    // 1. Font ("F") button
+    const existingFont = doc.getElementById(FONT_BTN_ID);
+    if (!getPref("font.toolbarButton") || editor._disableUI) {
+      if (existingFont) existingFont.remove();
+    } else if (!existingFont && end) {
+      const fBtn = doc.createElement("button");
+      fBtn.type = "button";
+      fBtn.id = FONT_BTN_ID;
+      fBtn.className = "toolbar-button";
+      fBtn.textContent = "F";
+      const eff = effectiveFontForEditor(editor);
+      fBtn.classList.toggle(`${NS}-has-override`, eff.isPerNote);
+      fBtn.title = eff.family
+        ? `Note Font: ${primaryFontName(eff.family)} — click to change`
+        : "Note Font — click to choose font or size";
+      fBtn.setAttribute("aria-label", "Choose note font");
+      fBtn.addEventListener("mousedown", (e) => e.preventDefault());
+      fBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fontPopover.toggle(fBtn);
+      });
+      end.insertBefore(fBtn, end.firstChild);
+    }
+
+    // 2. Obsidian gem icon button
+    const existingObs = doc.getElementById(BTN_ID);
     if (!getPref("obsidian.toolbarButton") || editor._disableUI) {
-      if (existing) existing.remove();
+      if (existingObs) existingObs.remove();
       return;
     }
     const withLabel = !!getPref("obsidian.toolbarButtonLabel");
-    if (existing) {
-      const wantText = withLabel ? "🚀 Obsidian" : "🚀";
-      if (existing.textContent !== wantText) {
-        existing.textContent = wantText;
-        existing.classList.toggle(`${NS}-icon-only`, !withLabel);
+    if (existingObs) {
+      const hasLabel = !!existingObs.querySelector(`.${NS}-obs-lbl`);
+      if (hasLabel !== withLabel) {
+        while (existingObs.firstChild) existingObs.firstChild.remove();
+        existingObs.appendChild(createObsidianSVG(doc, 16));
+        if (withLabel) {
+          const sp = doc.createElement("span");
+          sp.className = `${NS}-obs-lbl`;
+          sp.textContent = "Obsidian";
+          existingObs.appendChild(sp);
+        }
+        existingObs.classList.toggle(`${NS}-with-label`, withLabel);
       }
       return;
     }
-    const end = doc.querySelector(".toolbar .end");
     if (!end) return;
     const btn = doc.createElement("button");
+    btn.type = "button";
     btn.id = BTN_ID;
-    btn.className = "toolbar-button" + (withLabel ? "" : ` ${NS}-icon-only`);
-    btn.textContent = withLabel ? "🚀 Obsidian" : "🚀";
+    btn.className = "toolbar-button" + (withLabel ? ` ${NS}-with-label` : "");
+    btn.appendChild(createObsidianSVG(doc, 16));
+    if (withLabel) {
+      const sp = doc.createElement("span");
+      sp.className = `${NS}-obs-lbl`;
+      sp.textContent = "Obsidian";
+      btn.appendChild(sp);
+    }
     btn.title = "Open in Obsidian (saves the note, then opens it via ZotFlow)";
     btn.setAttribute("aria-label", "Open in Obsidian");
     btn.addEventListener("mousedown", (e) => e.preventDefault());
@@ -715,7 +1959,12 @@
       e.stopPropagation();
       openNoteInObsidian(editor);
     });
-    end.insertBefore(btn, end.firstChild);
+    const fRef = doc.getElementById(FONT_BTN_ID);
+    if (fRef && fRef.parentNode === end) {
+      end.insertBefore(btn, fRef.nextSibling);
+    } else {
+      end.insertBefore(btn, end.firstChild);
+    }
   }
 
   // ── right-click context menu ───────────────────────────────────────────────
@@ -743,11 +1992,18 @@
       return mi;
     };
     const editable = canEdit(editor);
+    const win = editor._iframeWindow;
+    const selText = !isDead(win) ? cleanPronounceWord(win.getSelection()?.toString() || "") : "";
 
     if (editable) {
-      for (const kind of ["text", "bg"]) {
+      const kinds = [
+        ["text", "🎨 Taxonomy Text Color"],
+        ["bg", "🖍️ Taxonomy Background"],
+        ["underline", "🖊️ Taxonomy Underline"],
+      ];
+      for (const [kind, menuLabel] of kinds) {
         const menu = doc.createXULElement("menu");
-        menu.setAttribute("label", kind === "text" ? "🎨 Taxonomy Text Color" : "🖍️ Taxonomy Background");
+        menu.setAttribute("label", menuLabel);
         const mp = doc.createXULElement("menupopup");
         const slots = kind === "text" ? [...NUMERIC_SLOTS, "soft"] : NUMERIC_SLOTS;
         for (const s of slots) {
@@ -757,7 +2013,7 @@
             item(
               `${info.name} — ${info.label}`,
               shortcutFor(kind, s),
-              dotDataURI(info.hex, kind === "bg"),
+              dotDataURI(info.hex, kind),
               () => runAction(editor, { kind, slot: s })
             )
           );
@@ -765,7 +2021,7 @@
         mp.appendChild(doc.createXULElement("menuseparator"));
         mp.appendChild(
           item(
-            kind === "text" ? "🧹 Clear Text Color" : "🧹 Clear Background",
+            kind === "text" ? "🧹 Clear Text Color" : kind === "bg" ? "🧹 Clear Background" : "🧹 Clear Underline",
             kind === "bg" && getPref("shortcuts.background") ? "Alt+Shift+0" : "",
             null,
             () => runAction(editor, { clear: kind })
@@ -774,10 +2030,40 @@
         menu.appendChild(mp);
         add(menu);
       }
-      add(item("🧹 Clear Color & Highlight", "Alt+0", null, () => runAction(editor, { clear: "all" })));
+      add(item("🧹 Clear Color, Highlight & Underline", "Alt+0", null, () => runAction(editor, { clear: "all" })));
+
+      // Note Font quick submenu
+      const fontMenu = doc.createXULElement("menu");
+      fontMenu.setAttribute("label", "🔤 Note Font");
+      const fmp = doc.createXULElement("menupopup");
+      fmp.appendChild(
+        item("Apply Default Note Font to This Note", "", null, () => {
+          if (editor?._item?.key) setPerNoteFont(editor._item.key, "");
+          if (!isDead(win)) injectCSS(win.document, editor);
+        })
+      );
+      fmp.appendChild(doc.createXULElement("menuseparator"));
+      for (const cf of CURATED_FONTS.slice(0, 10)) {
+        fmp.appendChild(
+          item(cf.label, "", null, () => {
+            if (editor?._item?.key) {
+              setPerNoteFont(editor._item.key, cf.value);
+              if (!isDead(win)) injectCSS(win.document, editor);
+            }
+          })
+        );
+      }
+      fontMenu.appendChild(fmp);
+      add(fontMenu);
     }
+
+    if (getPref("bar.showPronounce") && selText && selText.length <= 60) {
+      const preview = selText.length > 28 ? selText.slice(0, 28) + "…" : selText;
+      add(item(`🔊 Pronounce "${preview}"`, "", null, () => pronounceText(selText, null, win)));
+    }
+
     if (getPref("obsidian.toolbarButton") || !editable) {
-      add(item("🚀 Open in Obsidian", "", null, () => openNoteInObsidian(editor)));
+      add(item("Open in Obsidian", "", obsidianIconDataURI(), () => openNoteInObsidian(editor)));
     }
     add(doc.createXULElement("menuseparator"));
   }
@@ -797,6 +2083,206 @@
     };
     popup.addEventListener("popupshowing", handler);
     popupListeners.push([popup, handler]);
+  }
+
+  // ── Batch Update Library Notes (Preview & Apply for Colors & Fonts) ────────
+  async function resolveBatchNotes(scope) {
+    const seen = new Set();
+    const notes = [];
+    const pushNote = (it) => {
+      if (it && it.isNote && it.isNote() && !it.deleted && !seen.has(it.id)) {
+        seen.add(it.id);
+        notes.push(it);
+      }
+    };
+
+    const mainWin = Zotero.getMainWindow();
+    const zp = mainWin && mainWin.ZoteroPane;
+
+    if (scope === "selected" && zp) {
+      const selected = zp.getSelectedItems() || [];
+      for (const it of selected) {
+        if (it.isNote()) {
+          pushNote(it);
+        } else if (it.isRegularItem && it.isRegularItem()) {
+          const childIds = it.getNotes ? it.getNotes() : [];
+          for (const id of childIds) pushNote(Zotero.Items.get(id));
+        }
+      }
+    } else if (scope === "collection" && zp) {
+      const coll = zp.getSelectedCollection && zp.getSelectedCollection();
+      if (coll) {
+        const items = coll.getChildItems(false, false) || [];
+        for (const it of items) {
+          if (it.isNote()) pushNote(it);
+          else if (it.isRegularItem && it.isRegularItem()) {
+            const childIds = it.getNotes ? it.getNotes() : [];
+            for (const id of childIds) pushNote(Zotero.Items.get(id));
+          }
+        }
+      }
+    } else {
+      const libIDs = zp && typeof zp.getSelectedLibraryIDs === "function" ? zp.getSelectedLibraryIDs() : null;
+      const libID = (libIDs && libIDs.length ? libIDs[0] : null) || Zotero.Libraries.userLibraryID;
+      const s = new Zotero.Search();
+      s.libraryID = libID;
+      s.addCondition("itemType", "is", "note");
+      const ids = await s.search();
+      const loaded = await Zotero.Items.getAsync(ids);
+      for (const it of loaded) pushNote(it);
+    }
+    return notes;
+  }
+
+  function transformNoteHTML(html, opts, domParser) {
+    const doc = domParser.parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html");
+    const root = doc.body;
+    let changes = 0;
+
+    const colorAction = opts.colorAction || "none";
+    const fromHex = validHex(opts.fromColor, "");
+    const toHex = validHex(opts.toColor, "");
+    const stripInlineFonts = !!opts.stripInlineFonts;
+
+    const allEls = [...root.querySelectorAll("*")];
+    for (const el of allEls) {
+      const tag = el.tagName.toLowerCase();
+      const style = el.style;
+      if (!style) continue;
+
+      if (stripInlineFonts && style.fontFamily) {
+        style.removeProperty("font-family");
+        changes++;
+      }
+
+      if (colorAction === "replace" && fromHex && toHex) {
+        if (style.color && normalizeColorToHex(style.color) === fromHex) {
+          style.setProperty("color", toHex);
+          changes++;
+        }
+      } else if (colorAction === "strip_specific" && fromHex) {
+        if (style.color && normalizeColorToHex(style.color) === fromHex) {
+          style.removeProperty("color");
+          changes++;
+        }
+      } else if (colorAction === "strip_all_text") {
+        if (style.color) {
+          style.removeProperty("color");
+          changes++;
+        }
+      } else if (colorAction === "strip_all_marks") {
+        if (style.color) {
+          style.removeProperty("color");
+          changes++;
+        }
+        if (style.backgroundColor && !el.classList.contains("highlight")) {
+          style.removeProperty("background-color");
+          changes++;
+        }
+        if (tag === "u" && style.textDecorationColor) {
+          style.removeProperty("text-decoration-color");
+          changes++;
+        }
+      }
+
+      if (el.hasAttribute("style") && !el.getAttribute("style").trim()) {
+        el.removeAttribute("style");
+      }
+      // Unwrap empty bare <span> elements that had all styling removed
+      if (tag === "span" && el.attributes.length === 0 && el.parentNode) {
+        while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+        el.remove();
+      }
+    }
+
+    return { changed: changes > 0, changes, html: root.innerHTML };
+  }
+
+  async function batchPreviewNotes(opts = {}) {
+    const notes = await resolveBatchNotes(opts.scope || "library");
+    const hostWin = Zotero.getMainWindow();
+    const domParser = new hostWin.DOMParser();
+    const perNoteMap = getPerNoteFontMap();
+    let matchedNotes = 0;
+    let matchedChanges = 0;
+    let perNoteCleared = 0;
+    const sampleTitles = [];
+
+    for (const note of notes) {
+      const html = note.getNote() || "";
+      const res = transformNoteHTML(html, opts, domParser);
+      const hasPerNoteFont = !!(opts.clearPerNoteFonts && perNoteMap[note.key]);
+      if (hasPerNoteFont) perNoteCleared++;
+      if (res.changed || hasPerNoteFont) {
+        matchedNotes++;
+        matchedChanges += res.changes + (hasPerNoteFont ? 1 : 0);
+        if (sampleTitles.length < 5) {
+          sampleTitles.push(note.getNoteTitle ? note.getNoteTitle().slice(0, 60) : note.key);
+        }
+      }
+    }
+    return {
+      scannedNotes: notes.length,
+      matchedNotes,
+      matchedChanges,
+      perNoteCleared,
+      sampleTitles,
+    };
+  }
+
+  async function batchApplyNotes(opts = {}) {
+    const notes = await resolveBatchNotes(opts.scope || "library");
+    const hostWin = Zotero.getMainWindow();
+    const domParser = new hostWin.DOMParser();
+    const perNoteMap = getPerNoteFontMap();
+    let updatedNotes = 0;
+    let totalChanges = 0;
+    let perNoteChanged = false;
+
+    for (const note of notes) {
+      const html = note.getNote() || "";
+      const res = transformNoteHTML(html, opts, domParser);
+      if (res.changed) {
+        note.setNote(res.html);
+        await note.saveTx();
+        updatedNotes++;
+        totalChanges += res.changes;
+      }
+      if (opts.clearPerNoteFonts && perNoteMap[note.key]) {
+        delete perNoteMap[note.key];
+        perNoteChanged = true;
+      }
+    }
+    if (perNoteChanged) savePerNoteFontMap(perNoteMap);
+    refreshAll();
+    return { scannedNotes: notes.length, updatedNotes, totalChanges, perNoteCleared: perNoteChanged };
+  }
+
+  // ── Tools menu shortcut on main Zotero window ──────────────────────────────
+  function addToolsMenuItem(win) {
+    if (isDead(win) || !win.document) return;
+    const doc = win.document;
+    if (doc.getElementById(TOOLS_ITEM_ID)) return;
+    const popup = doc.getElementById("menu_ToolsPopup");
+    if (!popup) return;
+    const mi = doc.createXULElement("menuitem");
+    mi.id = TOOLS_ITEM_ID;
+    mi.setAttribute("label", "Taxonomy Note-Taker: Batch Update Notes & Settings…");
+    mi.addEventListener("command", () => {
+      try {
+        if (prefPaneID && Zotero.Utilities?.Internal?.openPreferences) {
+          Zotero.Utilities.Internal.openPreferences(prefPaneID);
+        }
+      } catch (e) {
+        logError(e);
+      }
+    });
+    popup.appendChild(mi);
+  }
+
+  function removeToolsMenuItem(win) {
+    if (isDead(win) || !win.document) return;
+    win.document.getElementById(TOOLS_ITEM_ID)?.remove();
   }
 
   // ── attach to an EditorInstance ────────────────────────────────────────────
@@ -834,9 +2320,14 @@
     const win = editor._iframeWindow;
     const doc = win.document;
     const cleanups = [];
+    let lastItemKey = editor._item?.key || "";
 
-    injectCSS(doc);
-    cleanups.push(() => doc.getElementById(STYLE_ID)?.remove());
+    injectCSS(doc, editor);
+    cleanups.push(() => {
+      doc.getElementById(STYLE_ID)?.remove();
+      doc.getElementById(GFONT_ID)?.remove();
+      doc.getElementById(NOTICE_ID)?.remove();
+    });
 
     // keyboard
     const onKeyDown = (e) => {
@@ -853,19 +2344,33 @@
     win.addEventListener("keydown", onKeyDown, true);
     cleanups.push(() => win.removeEventListener("keydown", onKeyDown, true));
 
-    // floating bar
+    // floating bar + Aa format popover
     const bar = createBar(editor, win, doc);
     cleanups.push(() => bar.destroy());
 
-    // toolbar button (+ keep it alive across React re-renders)
-    syncToolbarButton(editor, doc);
+    // toolbar F font picker popover + buttons
+    const fontPop = createFontPopover(editor, win, doc);
+    cleanups.push(() => fontPop.destroy());
+
+    syncToolbarButtons(editor, doc, fontPop);
     const mo = new win.MutationObserver(() => {
-      if (!doc.getElementById(BTN_ID) && getPref("obsidian.toolbarButton")) syncToolbarButton(editor, doc);
+      const curKey = editor._item?.key || "";
+      if (curKey !== lastItemKey) {
+        lastItemKey = curKey;
+        injectCSS(doc, editor);
+      }
+      if (
+        (!doc.getElementById(BTN_ID) && getPref("obsidian.toolbarButton")) ||
+        (!doc.getElementById(FONT_BTN_ID) && getPref("font.toolbarButton"))
+      ) {
+        syncToolbarButtons(editor, doc, fontPop);
+      }
     });
     mo.observe(doc.body, { childList: true, subtree: true });
     cleanups.push(() => {
       mo.disconnect();
       doc.getElementById(BTN_ID)?.remove();
+      doc.getElementById(FONT_BTN_ID)?.remove();
     });
 
     hookPopup(editor);
@@ -873,8 +2378,8 @@
     attached.set(editor.instanceID, {
       editor,
       refresh() {
-        injectCSS(doc);
-        syncToolbarButton(editor, doc);
+        injectCSS(doc, editor);
+        syncToolbarButtons(editor, doc, fontPop);
         bar.invalidate();
       },
       cleanup() {
@@ -949,8 +2454,24 @@
   }
 
   function observePrefs() {
-    const keys = ["prose.enabled", "prose.scope", "prose.color", "prose.boldColor", "background.alpha",
-      "obsidian.toolbarButton", "obsidian.toolbarButtonLabel", "bar.showDigits"];
+    const keys = [
+      "prose.enabled",
+      "prose.scope",
+      "prose.color",
+      "prose.boldColor",
+      "font.family",
+      "font.size",
+      "font.googleFontsFallback",
+      "font.toolbarButton",
+      "font.perNote",
+      "background.alpha",
+      "underline.thickness",
+      "obsidian.toolbarButton",
+      "obsidian.toolbarButtonLabel",
+      "bar.showDigits",
+      "bar.showFormatMenu",
+      "bar.showPronounce",
+    ];
     for (const s of [...NUMERIC_SLOTS, "soft"]) keys.push(`color.${s}.hex`, `color.${s}.name`, `color.${s}.label`);
     for (const k of keys) prefObservers.push(Zotero.Prefs.registerObserver(PREF + k, refreshAll, true));
   }
@@ -958,16 +2479,25 @@
   // ── public API / hooks ─────────────────────────────────────────────────────
   Zotero.TaxonomyNotetaker = {
     version: addonVersion,
-    // Exposed for scripting / debugging (e.g. Run JavaScript)
+    // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
+      CURATED_FONTS,
       slotInfo,
       webLibraryID,
+      getSystemFonts,
+      getPerNoteFont,
+      setPerNoteFont,
+      clearAllPerNoteFonts,
+      pronounceText,
+      batchPreviewNotes,
+      batchApplyNotes,
       applyToActiveEditor(kind, slot) {
         const ed = [...attached.values()].map((r) => r.editor).find((e) => e._iframeWindow?.document?.hasFocus?.());
         if (ed) runAction(ed, slot === null ? { clear: kind } : { kind, slot });
         return !!ed;
       },
       attachedCount: () => attached.size,
+      _launchInterceptor: null,
     },
     hooks: {
       async onStartup() {
@@ -976,18 +2506,22 @@
         observePrefs();
         registerReaderMenu();
         await registerPrefPane();
+        for (const win of Zotero.getMainWindows()) addToolsMenuItem(win);
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
         log(`v${addonVersion} started`);
       },
-      async onMainWindowLoad(_win) {
+      async onMainWindowLoad(win) {
+        addToolsMenuItem(win);
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
       },
-      async onMainWindowUnload(_win) {
+      async onMainWindowUnload(win) {
+        removeToolsMenuItem(win);
         sweepDead();
       },
       async onShutdown() {
         alive = false;
         unpatchRegister();
+        for (const win of Zotero.getMainWindows()) removeToolsMenuItem(win);
         for (const id of prefObservers.splice(0)) {
           try {
             Zotero.Prefs.unregisterObserver(id);
@@ -1020,6 +2554,23 @@
           }
         }
         attached.clear();
+        if (activePronAudio) {
+          try {
+            activePronAudio.pause();
+          } catch (_) {
+            /* ignore */
+          }
+          activePronAudio = null;
+        }
+        const hostWin = Zotero.getMainWindow();
+        for (const u of pronAudioCache.values()) {
+          try {
+            hostWin?.URL?.revokeObjectURL?.(u);
+          } catch (_) {
+            /* ignore */
+          }
+        }
+        pronAudioCache.clear();
         if (prefPaneID && Zotero.PreferencePanes.unregister) {
           try {
             Zotero.PreferencePanes.unregister(prefPaneID);

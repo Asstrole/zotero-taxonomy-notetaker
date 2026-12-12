@@ -10,34 +10,49 @@
     #tnt-prefpane input.tnt-label { width: 26em; }
     #tnt-prefpane input.tnt-hex { width: 7em; font-family: monospace; }
     #tnt-prefpane .tnt-muted { opacity: 0.7; }
-    #tnt-prefpane .tnt-row { display: flex; align-items: center; gap: 8px; margin-block: 3px; }
+    #tnt-prefpane .tnt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 4px; }
     #tnt-prefpane .tnt-hint { opacity: 0.75; font-size: 0.92em; margin-block: 2px 6px; }
+    #tnt-prefpane .tnt-status { margin-top: 6px; padding: 6px 8px; border-radius: 5px; background: rgba(46, 168, 229, 0.12); font-size: 0.92em; }
+    #tnt-prefpane select.tnt-select { min-width: 15em; padding: 3px 6px; }
   </html:style>
 
   <groupbox>
-    <label><html:h2>Default note prose</html:h2></label>
+    <label><html:h2>Default note prose &amp; typography</html:h2></label>
     <checkbox label="Render uncolored note text in a softer color (raw note HTML is never changed)" preference="extensions.taxonomy-notetaker.prose.enabled" native="true"/>
     <html:div class="tnt-row">
-      <label value="Apply:"/>
+      <label value="Apply prose color:"/>
       <menulist preference="extensions.taxonomy-notetaker.prose.scope" native="true">
         <menupopup>
           <menuitem value="dark" label="Only in dark mode"/>
           <menuitem value="always" label="Always"/>
         </menupopup>
       </menulist>
-    </html:div>
-    <html:div class="tnt-row">
       <label value="Prose color:"/>
       <html:input type="color" preference="extensions.taxonomy-notetaker.prose.color"/>
       <label value="Bold color:"/>
       <html:input type="text" class="tnt-hex" placeholder="#D0D4DC (empty = off)" preference="extensions.taxonomy-notetaker.prose.boldColor"/>
     </html:div>
     <html:div class="tnt-hint">Pure White stays available as a high-contrast emphasis color because default text is no longer white.</html:div>
+
+    <html:div class="tnt-row">
+      <label value="Default note font:"/>
+      <html:select id="tnt-font-preset" class="tnt-select"></html:select>
+      <label value="Size (px, 0 = default):"/>
+      <html:input type="number" min="0" max="36" style="width: 4.5em" preference="extensions.taxonomy-notetaker.font.size"/>
+    </html:div>
+    <html:div class="tnt-row">
+      <label value="Custom CSS font-family:"/>
+      <html:input id="tnt-font-custom" type="text" style="width: 24em" placeholder='e.g. "Roboto Slab", Georgia, serif' preference="extensions.taxonomy-notetaker.font.family"/>
+      <button id="tnt-clear-per-note-fonts" label="Clear per-note font overrides"/>
+    </html:div>
+    <checkbox label="Auto-load Google Fonts fallback when a curated webfont (e.g. Roboto Slab) is not installed locally" preference="extensions.taxonomy-notetaker.font.googleFontsFallback" native="true"/>
+    <checkbox label="Show compact &quot;F&quot; font picker button in the note editor toolbar" preference="extensions.taxonomy-notetaker.font.toolbarButton" native="true"/>
+    <html:div class="tnt-hint">Default note font applies live to every note in your library without modifying note HTML. Use the toolbar <html:code>F</html:code> button to switch fonts for a single note or all notes at any time.</html:div>
   </groupbox>
 
   <groupbox>
-    <label><html:h2>Taxonomy palette</html:h2></label>
-    <html:div class="tnt-hint">Select text in any note, then press a shortcut, click a dot in the floating bar, or right-click → 🎨 / 🖍️. <html:code>Alt+0</html:code> clears color and highlight; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
+    <label><html:h2>Taxonomy palette (Text Color, Highlight &amp; Colored Underline)</html:h2></label>
+    <html:div class="tnt-hint">Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+0</html:code> clears color, highlight &amp; colored underline; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
     <html:table>
       <html:thead>
         <html:tr><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
@@ -118,22 +133,33 @@
     <html:div class="tnt-row">
       <label value="Background opacity suffix (hex alpha):"/>
       <html:input type="text" class="tnt-hex" placeholder="80" preference="extensions.taxonomy-notetaker.background.alpha"/>
+      <label value="Underline thickness:"/>
+      <html:input type="text" class="tnt-hex" style="width: 4.5em" placeholder="2px" preference="extensions.taxonomy-notetaker.underline.thickness"/>
       <button id="tnt-reset-palette" label="Reset palette to defaults"/>
     </html:div>
   </groupbox>
 
   <groupbox>
-    <label><html:h2>Input</html:h2></label>
+    <label><html:h2>Floating bar, formatting &amp; audio pronunciation</html:h2></label>
     <checkbox label="Keyboard shortcuts (Alt+1..9, Alt+Shift+8, Alt+0)" preference="extensions.taxonomy-notetaker.shortcuts.enabled" native="true"/>
     <checkbox label="Background shortcuts (Alt+Shift+1..7, Alt+Shift+0)" preference="extensions.taxonomy-notetaker.shortcuts.background" native="true"/>
     <checkbox label="Floating quick-swatch bar above selected text" preference="extensions.taxonomy-notetaker.bar.enabled" native="true"/>
     <checkbox label="Show shortcut digits inside the swatch dots" preference="extensions.taxonomy-notetaker.bar.showDigits" native="true"/>
+    <checkbox label="Include &quot;Aa&quot; Text Formatting menu (Bold, Headings, Lists, Math…) inside the floating bar" preference="extensions.taxonomy-notetaker.bar.showFormatMenu" native="true"/>
+    <checkbox label="Include &quot;🔊&quot; Studio Audio Pronunciation in the floating bar &amp; note right-click menu" preference="extensions.taxonomy-notetaker.bar.showPronounce" native="true"/>
     <html:div class="tnt-row">
-      <label value="Show bar after selecting at least"/>
+      <label value="Pronunciation accent:"/>
+      <menulist preference="extensions.taxonomy-notetaker.pronunciation.accent" native="true">
+        <menupopup>
+          <menuitem value="us" label="US English (en-US)"/>
+          <menuitem value="gb" label="UK English (en-GB)"/>
+        </menupopup>
+      </menulist>
+      <label value="Show bar after at least"/>
       <html:input type="number" min="1" max="50" style="width: 4em" preference="extensions.taxonomy-notetaker.bar.minChars"/>
       <label value="characters"/>
     </html:div>
-    <checkbox label="Taxonomy section in the note editor right-click menu" preference="extensions.taxonomy-notetaker.contextMenu.enabled" native="true"/>
+    <checkbox label="Taxonomy, Font &amp; Pronunciation sections in the note editor right-click menu" preference="extensions.taxonomy-notetaker.contextMenu.enabled" native="true"/>
   </groupbox>
 
   <groupbox>
@@ -149,13 +175,16 @@
       <label id="tnt-detected-lib" class="tnt-muted" value=""/>
     </html:div>
     <html:div class="tnt-hint">ZotFlow uses Zotero Web API IDs: your zotero.org user ID for My Library, and the group ID for group libraries. Leave the override empty to detect it automatically.</html:div>
-    <checkbox label="&quot;🚀 Obsidian&quot; button in the note editor toolbar" preference="extensions.taxonomy-notetaker.obsidian.toolbarButton" native="true"/>
-    <checkbox label="Show the button label (unchecked = icon only)" preference="extensions.taxonomy-notetaker.obsidian.toolbarButtonLabel" native="true"/>
+    <checkbox label="Obsidian gem icon button in the note editor toolbar" preference="extensions.taxonomy-notetaker.obsidian.toolbarButton" native="true"/>
+    <checkbox label="Show &quot;Obsidian&quot; text label beside the icon (unchecked = compact icon only)" preference="extensions.taxonomy-notetaker.obsidian.toolbarButtonLabel" native="true"/>
+    <checkbox label="Always open obsidian:// links without asking" preference="extensions.taxonomy-notetaker.obsidian.alwaysOpen" native="true"/>
+    <checkbox label="Show subtle in-editor launch pill when opening Obsidian (never spawns an OS dialog)" preference="extensions.taxonomy-notetaker.obsidian.showLaunchNotice" native="true"/>
     <checkbox label="Run a quick Zotero sync before opening, so ZotFlow sees the latest edits" preference="extensions.taxonomy-notetaker.obsidian.syncBeforeOpen" native="true"/>
 
     <label><html:h3>PDF reader annotation menu</html:h3></label>
-    <checkbox label="Add &quot;🚀 Open in Obsidian (Note + PDF Region)&quot; to the annotation right-click menu" preference="extensions.taxonomy-notetaker.reader.enabled" native="true"/>
+    <checkbox label="Add &quot;Open in Obsidian (Note + PDF Region)&quot; to the annotation right-click menu" preference="extensions.taxonomy-notetaker.reader.enabled" native="true"/>
     <checkbox label="Also add separate &quot;PDF Region&quot; and &quot;Literature Note&quot; items" preference="extensions.taxonomy-notetaker.reader.extraItems" native="true"/>
+    <checkbox label="Add &quot;🔊 Pronounce&quot; to the PDF reader annotation right-click menu" preference="extensions.taxonomy-notetaker.reader.pronounceItem" native="true"/>
     <html:div class="tnt-row">
       <label value="Literature note target:"/>
       <menulist preference="extensions.taxonomy-notetaker.reader.noteTarget" native="true">
@@ -170,5 +199,45 @@
       <html:input type="text" style="width: 22em" placeholder="@{citekey}" preference="extensions.taxonomy-notetaker.reader.notePathTemplate"/>
     </html:div>
     <html:div class="tnt-hint">Uses the Better BibTeX / Zotero citation key. Examples: <html:code>@{citekey}</html:code>, <html:code>Literature/@{citekey}</html:code>. Falls back to ZotFlow when no key exists.</html:div>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>Batch update library notes (Font &amp; Color)</html:h2></label>
+    <html:div class="tnt-hint">Safely preview and bulk-update inline colors or legacy <html:code>font-family</html:code> styles across selected notes, the current collection, or your entire library. Default Note Font above already applies live to all notes without modifying HTML.</html:div>
+    <html:div class="tnt-row">
+      <label value="Scope:"/>
+      <html:select id="tnt-batch-scope" class="tnt-select" style="min-width: 11em">
+        <html:option value="selected">Selected items / notes</html:option>
+        <html:option value="collection">Current collection</html:option>
+        <html:option value="library">Entire current library</html:option>
+      </html:select>
+      <label value="Color action:"/>
+      <html:select id="tnt-batch-action" class="tnt-select" style="min-width: 14em">
+        <html:option value="none">No color change</html:option>
+        <html:option value="replace">Replace specific text color → new color</html:option>
+        <html:option value="strip_specific">Strip specific text color → default prose</html:option>
+        <html:option value="strip_all_text">Strip ALL inline text colors → default prose</html:option>
+        <html:option value="strip_all_marks">Strip ALL colors, highlights &amp; colored underlines</html:option>
+      </html:select>
+    </html:div>
+    <html:div class="tnt-row" id="tnt-batch-colors-row">
+      <label value="From color:"/>
+      <html:input id="tnt-batch-from-pick" type="color" value="#FFFFFF"/>
+      <html:input id="tnt-batch-from-hex" type="text" class="tnt-hex" value="#FFFFFF"/>
+      <label value="To color:"/>
+      <html:input id="tnt-batch-to-pick" type="color" value="#B0B4BC"/>
+      <html:input id="tnt-batch-to-hex" type="text" class="tnt-hex" value="#B0B4BC"/>
+    </html:div>
+    <html:div class="tnt-row">
+      <html:label><html:input id="tnt-batch-strip-fonts" type="checkbox"/> Strip legacy inline <html:code>font-family</html:code> styles from note HTML</html:label>
+    </html:div>
+    <html:div class="tnt-row">
+      <html:label><html:input id="tnt-batch-clear-pernote" type="checkbox"/> Clear per-note font overrides (reset to global Default Note Font)</html:label>
+    </html:div>
+    <html:div class="tnt-row">
+      <button id="tnt-batch-preview" label="Preview Matches (Dry Run)"/>
+      <button id="tnt-batch-apply" label="Apply Changes to Matching Notes"/>
+    </html:div>
+    <html:div id="tnt-batch-status" class="tnt-status" style="display: none;"></html:div>
   </groupbox>
 </vbox>

@@ -1,8 +1,10 @@
 # Taxonomy Note-Taker for Zotero
 
-Keyboard-first **semantic text colors and highlights** for the Zotero 7+ note editor, a **softer default prose color** so pure white can serve as an emphasis color, and **one-click Obsidian buttons** (via [ZotFlow](https://github.com/duanxianpi/obsidian-zotflow)) for notes and PDF annotations.
+Keyboard-first **semantic text colors, background highlights, and colored underlines** for the Zotero 7+ note editor, **customizable default and per-note fonts** (`F` toolbar picker + live library-wide typography), an embedded **`Aa` text-formatting dropdown** and **studio audio pronunciation (`🔊`)** inside the floating palette, a **preview-first Batch Update Library Notes tool**, a **softer default prose color**, and **one-click Obsidian bridge buttons** (via [ZotFlow](https://github.com/duanxianpi/obsidian-zotflow)) for notes and PDF annotations.
 
 It started as a feature request for [Better Notes](https://github.com/windingwind/zotero-better-notes/discussions/1195): coloring a phrase in Zotero normally takes *select → move to the `A` toolbar icon → open the palette → pick one of a few swatches*. With this plugin it is **one keystroke or one click**, using a palette you define.
+
+> **Companion Obsidian Plugin:** Pair with **[ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)** so the 3-mode floating taxonomy palette (`A` Text / `🖍` Highlight / `U` Colored Underline), `Aa` formatting menu, `🔊` pronunciation, and `Alt+1..9` shortcuts stay in 1-to-1 parity across Zotero 7 and Obsidian.
 
 ![Floating swatch bar preview](docs/preview.svg)
 
@@ -10,17 +12,20 @@ It started as a feature request for [Better Notes](https://github.com/windingwin
 
 | Feature | What it does |
 |---|---|
-| **Soft default prose** | Uncolored note text renders in `#B0B4BC` (configurable, dark mode by default). Only CSS is injected; the note's HTML is never touched. |
+| **Soft default prose** | Uncolored note text renders in `#B0B4BC` (configurable, dark mode by default). Only CSS is injected; raw note HTML is never touched. |
+| **Default & per-note fonts (`F`)** | Choose a global Default Note Font & size in Settings (applies live across your entire library), or click the compact **`F`** toolbar button to pick curated fonts, search all locally installed system fonts, or override a single note. Includes optional Google Fonts fallback (e.g. *Roboto Slab*, *Lora*, *Merriweather*, *Inter*). |
 | **`Alt+1` … `Alt+9`** | Applies palette text colors 1–9 to the selection. |
 | **`Alt+Shift+8`** | Applies an explicit soft-gray text color. |
-| **`Alt+Shift+1` … `Alt+Shift+7`** | Applies palette colors 1–7 as a **background highlight** (Zotero's 50 % alpha convention, e.g. `#ffd40080`). |
-| **`Alt+0` / `Alt+Shift+0`** | Clears text color **and** highlight / clears only the highlight. |
-| **Floating swatch bar** | Select 2+ characters and a small pill with color dots appears above the selection. One click colors it; `A`/`🖍` switches between text and background mode; `🧹` clears. |
-| **Right-click menu** | `🎨 Taxonomy Text Color` and `🖍️ Taxonomy Background` submenus with color dots, labels and shortcut hints, plus `🧹 Clear` and `🚀 Open in Obsidian`. |
-| **Native ProseMirror marks** | Colors go through the editor's own text-color / highlight plugins (the same code path as the toolbar picker). The result is ordinary `<span style="color: …">` HTML, `Ctrl+Z` works, and sync tools see standard Zotero markup. |
-| **`🚀 Obsidian` toolbar button** | Saves pending keystrokes, optionally runs a quick Zotero sync, then opens the note with `obsidian://zotflow?type=open-item-note…`. |
-| **PDF reader annotation menu** | `🚀 Open in Obsidian (Note + PDF Region)` opens the item's literature note (by citation key) and the PDF at that annotation in ZotFlow. Separate *PDF Region* and *Literature Note* items are also available. |
-| **Vault-aware links** | Every link carries `vault=<name>`, so Obsidian opens the right vault even when a different vault was focused last. |
+| **`Alt+Shift+1` … `Alt+Shift+7`** | Applies palette colors 1–7 as a **background highlight** (Zotero's 50% alpha convention, e.g. `#ffd40080`). |
+| **Colored underlines (`U`)** | Uses Zotero 7's native ProseMirror `underline` color mark (`<u style="text-decoration-color: …">`) via the floating bar's `U` mode or right-click `🖊️ Taxonomy Underline`. |
+| **`Alt+0` / `Alt+Shift+0`** | Clears text color, highlight **and** colored underline / clears only the highlight. |
+| **Floating swatch bar (`A` / `🖍` / `U` + `Aa` + `🔊`)** | Select 2+ characters to reveal a floating pill with 1-click mode switching (`A` Text · `🖍` Highlight · `U` Underline), color dots, an embedded **`Aa` Format Text dropdown** (Bold, Italic, Underline, Strikethrough, Sub/Superscript, Code, Headings 1–3, Lists, To-do List, Block Quote, Math Block), `🧹` Clear, and `🔊` Studio Audio Pronunciation. |
+| **Studio audio pronunciation (`🔊`)** | 5-tier pronunciation engine (Google Dictionary Studio MP3 → Oxford MP3 → Free Dictionary API → Google Neural TTS → offline `speechSynthesis`) available in the floating bar, note right-click menu, and PDF reader annotation menu (US/UK accent selectable). |
+| **Batch update library notes** | Safe preview-first tool in Settings (`Tools → Taxonomy Note-Taker…`) to replace or strip inline text colors, strip legacy inline `font-family` styles, or clear per-note font overrides across selected notes, the current collection, or the entire library. |
+| **Right-click menus** | `🎨 Taxonomy Text Color`, `🖍️ Taxonomy Background`, `🖊️ Taxonomy Underline`, `🔤 Note Font`, `🔊 Pronounce`, `🧹 Clear`, and `Open in Obsidian`. |
+| **Native ProseMirror marks** | Colors, highlights, underlines, and formatting run through the editor's native ProseMirror plugins, so `Ctrl+Z`, saving, and sync behave natively. |
+| **Compact Obsidian gem toolbar button** | Crisp Obsidian crystal icon (icon-only by default so narrow note panes never wrap/clip), flushes pending edits, optionally syncs, and launches `obsidian://` directly with a one-time **"Always open"** confirmation and zero OS popup toasts. |
+| **PDF reader annotation menu** | `Open in Obsidian (Note + PDF Region)`, separate *PDF Region* and *Literature Note* items (all vault-aware), plus `🔊 Pronounce` on highlighted text. |
 | **Works everywhere** | Item-pane notes, notes in the reader's context pane, and notes in separate windows. |
 
 ### Default palette
@@ -37,17 +42,17 @@ It started as a feature request for [Better Notes](https://github.com/windingwin
 | `Alt+8` | Slate Gray | `#7E8386` | Manavelins, Literature Abstracts, Archival Context |
 | `Alt+9` | Pure White | `#FFFFFF` | Crisp White Standout Emphasis |
 | `Alt+Shift+8` | Default Soft Gray | `#B0B4BC` | Explicit Soft Gray |
-| `Alt+0` | — | — | Clear color and highlight |
+| `Alt+0` | — | — | Clear color, highlight, and colored underline |
 
-Six of these hexes are identical to Zotero's own annotation colors, so note colors line up with PDF highlights.
+Six of these hexes are identical to Zotero's own annotation colors, so note colors line up with PDF highlights and underlines.
 
 ## Installation
 
 1. Download `zotero-taxonomy-notetaker.xpi` from the [latest release](https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/latest).
 2. In Zotero: **Tools → Plugins**, then the gear icon → **Install Plugin From File…**, and pick the `.xpi`.
-3. Open a note, select a word, press `Alt+1`.
+3. Open a note, select a word, press `Alt+1` (or click a swatch in the floating bar).
 
-Requires Zotero 7 or newer (tested on Zotero 10). Better Notes, ZotLit and Better BibTeX can be installed alongside it. It uses no shortcuts they use and does not patch their code.
+Requires Zotero 7 or newer (tested on Zotero 7–10). Better Notes, ZotLit, and Better BibTeX can be installed alongside it. It uses no shortcuts they use and does not patch their code.
 
 ### Build from source
 
@@ -65,38 +70,29 @@ python3 build.py --install ~/.zotero/zotero/<your-profile>.default
 
 Everything lives in **Edit → Settings → Taxonomy Note-Taker** (macOS: **Zotero → Settings**):
 
-- **Default note prose:** on/off, dark-mode-only or always, prose color, bold color.
-- **Palette:** color, name and meaning for every slot (shown in tooltips and menus), background opacity suffix, and a *Reset palette* button.
-- **Input:** toggle shortcuts, background shortcuts, the floating bar (and its digits / minimum selection length), and the right-click section.
-- **Obsidian bridge:**
-  - **Vault name:** added as `vault=` to every link. If you leave it empty, the plugin asks once the first time you click a bridge button.
-  - **ZotFlow library ID:** detected automatically. ZotFlow uses Zotero *Web API* IDs: your zotero.org user ID for My Library (shown in the pane once you are signed in to sync) and the group ID for groups. Override it only if detection fails.
-  - **Quick sync before opening:** ZotFlow reads from zotero.org, so a fast sync makes sure the note you just edited is the version Obsidian shows.
-  - **Reader:** literature-note target (a vault file named from the citation key, e.g. `@{citekey}` or `Literature/@{citekey}`, or ZotFlow's own literature note), plus the extra menu items.
+- **Default note prose & typography:** soft prose color, bold color, Default Note Font (curated + all system fonts + custom CSS stack), optional font size override, Google Fonts fallback toggle, toolbar `F` picker toggle, and per-note override reset.
+- **Palette:** color, name, and meaning for every slot, background opacity suffix, colored underline thickness, and *Reset palette*.
+- **Floating bar, formatting & pronunciation:** toggle shortcuts, floating bar, digits inside dots, `Aa` Format Text dropdown, `🔊` pronunciation button + US/UK accent, and right-click sections.
+- **Obsidian bridge:** vault name, ZotFlow library ID override, Obsidian gem toolbar button (icon-only or with label), **"Always open obsidian:// links without asking"**, optional non-blocking in-editor launch pill, quick sync, and PDF reader items.
+- **Batch update library notes:** dry-run preview and apply color replacement/stripping and legacy font-family cleanup across selected notes, current collection, or library.
 
 ### Matching styles in Obsidian
 
-To get the same soft prose in Obsidian, add a CSS snippet:
+To get matching soft prose and crisp colored underlines in Obsidian (also built into [ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)), add a CSS snippet:
 
 ```css
 .theme-dark { --text-normal: #b0b4bc; }
 .theme-dark .markdown-rendered strong { color: #d0d4dc; }
 .theme-dark span[style*="color"] strong { color: inherit; }
+u[style*="text-decoration-color"] { text-decoration-thickness: 2px; text-underline-offset: 2px; }
 ```
-
-## How it works (for contributors)
-
-- `addon/bootstrap.js` is a standard Zotero 7 bootstrap entry point that loads `content/taxonomy-notetaker.js`.
-- The plugin wraps `Zotero.Notes.registerEditorInstance` (chain-safe, so it coexists with Better Notes) to attach to every note editor. It waits for the editor's ProseMirror core, then injects one `<style>` element, a key listener, the floating bar, and the toolbar button. A `popupshowing` listener on the editor's own context menu adds the taxonomy section.
-- Colors are applied with `_editorCore.pluginState.textColor.setColor()` / `highlightColor.setColor()`. If a future Zotero build changes that API, a raw ProseMirror transaction (`removeMark` + `addMark` on the `textColor` / `backgroundColor` schema marks) takes over.
-- The reader menu uses the official `Zotero.Reader.registerEventListener('createAnnotationContextMenu', …)`.
-- Disabling or removing the plugin removes everything it added from open editors without a restart.
 
 ## Known limitations
 
 - On some Linux desktops `Alt+Shift` switches the keyboard layout; turn that system shortcut off or use the floating bar / right-click menu for backgrounds.
+- On Linux Wayland compositors (e.g., KDE Plasma KWin), focus-stealing prevention may prevent Obsidian from raising over Zotero when opened via `obsidian://`. Setting a window rule for Obsidian with **Focus stealing prevention → Force → None** resolves this at the compositor level.
+- ZotFlow's stock HTML→Markdown serializer currently strips inline `style` attributes from plain `<u>` tags during Zotero → Obsidian export (turning colored underlines into standard `<u>`), whereas Obsidian → Zotero sync and Zotero PDF underline annotations preserve underline color.
 - Shortcuts use physical number-row keys (`event.code`), so they behave the same on non-US layouts.
-- ZotFlow links need the item to exist on zotero.org; brand-new notes become reachable after the first sync (the quick sync option handles this).
 
 ## License
 
