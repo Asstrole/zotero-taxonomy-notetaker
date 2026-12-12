@@ -1,49 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="230" viewBox="0 0 760 230" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
-  <rect width="760" height="230" rx="12" fill="#1f2128"/>
-  <rect x="0" y="0" width="760" height="40" rx="12" fill="#2a2d35"/>
-  <rect x="0" y="28" width="760" height="12" fill="#2a2d35"/>
-  <text x="20" y="25" font-size="13" fill="#9da3a8">Zotero note editor</text>
-  <rect x="640" y="9" width="104" height="24" rx="6" fill="#33363f"/>
-  <text x="652" y="26" font-size="13" fill="#e2e4e9">🚀 Obsidian</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="252" viewBox="0 0 760 252" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <!-- Window chrome -->
+  <rect width="760" height="252" rx="12" fill="#1f2128" stroke="#363945" stroke-width="1"/>
+  <path d="M 12 0 H 748 A 12 12 0 0 1 760 12 V 40 H 0 V 12 A 12 12 0 0 1 12 0 Z" fill="#2a2d35"/>
+  <line x1="0" y1="40" x2="760" y2="40" stroke="#383c48" stroke-width="1"/>
 
-  <!-- floating bar -->
-  <g transform="translate(118,62)">
-    <rect width="372" height="30" rx="15" fill="#1e2026" stroke="#484c58"/>
-    <text x="13" y="20" font-size="12" font-weight="700" fill="#e2e4e9">A</text>
-    <g font-size="9" font-weight="700" text-anchor="middle" stroke="rgba(255,255,255,0.28)">
-      <circle cx="42" cy="15" r="9" fill="#FFD400"/>
-      <circle cx="66" cy="15" r="9" fill="#F19837"/>
-      <circle cx="90" cy="15" r="9" fill="#FF6666"/>
-      <circle cx="114" cy="15" r="9" fill="#5FB236"/>
-      <circle cx="138" cy="15" r="9" fill="#2EA8E5"/>
-      <circle cx="162" cy="15" r="9" fill="#9956BE"/>
-      <circle cx="186" cy="15" r="9" fill="#E56EEE"/>
-      <circle cx="210" cy="15" r="9" fill="#7E8386"/>
-      <circle cx="234" cy="15" r="9" fill="#FFFFFF"/>
-      <circle cx="268" cy="15" r="9" fill="#B0B4BC"/>
+  <!-- Left toolbar title -->
+  <text x="20" y="25" font-size="13" font-weight="600" fill="#9da3a8">Zotero 7 note editor</text>
+
+  <!-- Right toolbar: compact F font button + Obsidian gem icon + more -->
+  <g transform="translate(646, 7)">
+    <rect x="0" y="0" width="28" height="26" rx="5" fill="#343844" stroke="#484d5c" stroke-width="1"/>
+    <text x="14" y="18" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="14" font-weight="700" fill="#e2e4e9">F</text>
+    <rect x="6" y="21" width="16" height="2" rx="1" fill="#2EA8E5"/>
+
+    <rect x="34" y="0" width="28" height="26" rx="5" fill="#343844" stroke="#484d5c" stroke-width="1"/>
+    <g transform="translate(40, 5) scale(0.67)">
+      <polygon points="15.5,2 6.5,6.8 4.2,16.2 10.6,22 18.8,19.2 20.2,10.2" fill="#6C31E3"/>
+      <polygon points="15.5,2 10.8,9.8 18.8,19.2 20.2,10.2" fill="#A882FF"/>
+      <polygon points="10.8,9.8 4.2,16.2 10.6,22 18.8,19.2" fill="#8B5CF6"/>
+      <polygon points="15.5,2 6.5,6.8 10.8,9.8" fill="#C4B5FD"/>
+    </g>
+
+    <circle cx="77" cy="13" r="1.7" fill="#9da3a8"/>
+    <circle cx="84" cy="13" r="1.7" fill="#9da3a8"/>
+    <circle cx="91" cy="13" r="1.7" fill="#9da3a8"/>
+  </g>
+
+  <!-- Floating 3-mode Taxonomy Bar ([A][Highlighter][U] · 1..9 · Soft · Aa · Clear · Speaker) -->
+  <g transform="translate(164, 58)">
+    <rect width="432" height="32" rx="16" fill="#1e2026" stroke="#484c58" stroke-width="1.2"/>
+
+    <!-- Segmented 3-mode pill -->
+    <rect x="6" y="5" width="76" height="22" rx="11" fill="rgba(255,255,255,0.07)"/>
+    <rect x="8" y="6.5" width="24" height="19" rx="9.5" fill="rgba(46,168,229,0.24)" stroke="rgba(46,168,229,0.55)" stroke-width="1"/>
+    <text x="20" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#7cd4ff">A</text>
+    <!-- Vector highlighter icon -->
+    <g transform="translate(38, 9.5) scale(0.75)" fill="none" stroke="#a8adb8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 2 L15 6 L7 14 L3 14 L3 10 Z"/>
+      <line x1="2" y1="16.5" x2="15" y2="16.5" stroke="#FFD400" stroke-width="2.2"/>
+    </g>
+    <text x="68" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#a8adb8">U</text>
+    <line x1="63.5" y1="22" x2="72.5" y2="22" stroke="#FF6666" stroke-width="1.6" stroke-linecap="round"/>
+
+    <!-- 9 taxonomy dots + soft gray -->
+    <g stroke="rgba(255,255,255,0.28)" stroke-width="1">
+      <circle cx="100" cy="16" r="9" fill="#FFD400"/>
+      <circle cx="123" cy="16" r="9" fill="#F19837"/>
+      <circle cx="146" cy="16" r="9" fill="#FF6666"/>
+      <circle cx="169" cy="16" r="9" fill="#5FB236"/>
+      <circle cx="192" cy="16" r="9" fill="#2EA8E5"/>
+      <circle cx="215" cy="16" r="9" fill="#9956BE"/>
+      <circle cx="238" cy="16" r="9" fill="#E56EEE"/>
+      <circle cx="261" cy="16" r="9" fill="#7E8386"/>
+      <circle cx="284" cy="16" r="9" fill="#FFFFFF"/>
+      <circle cx="315" cy="16" r="9" fill="#B0B4BC"/>
     </g>
     <g font-size="9" font-weight="700" text-anchor="middle">
-      <text x="42" y="18" fill="#1b1b1b">1</text><text x="66" y="18" fill="#1b1b1b">2</text>
-      <text x="90" y="18" fill="#1b1b1b">3</text><text x="114" y="18" fill="#1b1b1b">4</text>
-      <text x="138" y="18" fill="#fff">5</text><text x="162" y="18" fill="#fff">6</text>
-      <text x="186" y="18" fill="#1b1b1b">7</text><text x="210" y="18" fill="#fff">8</text>
-      <text x="234" y="18" fill="#1b1b1b">9</text>
+      <text x="100" y="19.2" fill="#1b1b1b">1</text>
+      <text x="123" y="19.2" fill="#1b1b1b">2</text>
+      <text x="146" y="19.2" fill="#1b1b1b">3</text>
+      <text x="169" y="19.2" fill="#1b1b1b">4</text>
+      <text x="192" y="19.2" fill="#ffffff">5</text>
+      <text x="215" y="19.2" fill="#ffffff">6</text>
+      <text x="238" y="19.2" fill="#1b1b1b">7</text>
+      <text x="261" y="19.2" fill="#ffffff">8</text>
+      <text x="284" y="19.2" fill="#1b1b1b">9</text>
     </g>
-    <rect x="251" y="7" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
-    <rect x="285" y="7" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
-    <text x="296" y="20" font-size="13">🧹</text>
+
+    <!-- Separators & crisp vector action buttons (Aa, Clear eraser, Speaker) -->
+    <rect x="299" y="8" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
+    <rect x="331" y="8" width="1" height="16" fill="rgba(255,255,255,0.18)"/>
+
+    <rect x="339" y="6" width="28" height="20" rx="6" fill="rgba(255,255,255,0.07)"/>
+    <text x="353" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e2e4e9">Aa</text>
+
+    <!-- Vector Clear/Eraser icon -->
+    <g transform="translate(376, 8.5) scale(0.85)" fill="none" stroke="#e2e4e9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12.5 3.5 L16.5 7.5 L9.5 14.5 L4.5 14.5 L2.5 12.5 Z"/>
+      <line x1="8" y1="8" x2="12" y2="12"/>
+      <line x1="4" y1="16.5" x2="16" y2="16.5" stroke="#9da3a8"/>
+    </g>
+
+    <!-- Vector Speaker/Pronounce icon -->
+    <g transform="translate(405, 8.5) scale(0.85)" fill="none" stroke="#7cd4ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="3,6.5 6.5,6.5 10.5,3 10.5,14 6.5,10.5 3,10.5" fill="#7cd4ff" stroke="none"/>
+      <path d="M13 6 C14.4 7.3 14.4 9.7 13 11"/>
+      <path d="M15.4 3.8 C17.8 6.2 17.8 10.8 15.4 13.2"/>
+    </g>
   </g>
 
-  <!-- prose -->
-  <g font-size="16">
-    <text x="40" y="128" fill="#b0b4bc">Default prose stays a calm soft gray, while
-      <tspan fill="#2EA8E5" font-style="italic">magical contagion</tspan> is a concept,</text>
-    <text x="40" y="156" fill="#b0b4bc">
-      <tspan fill="#5FB236">participants preferred originals</tspan> is a finding,
-      <tspan fill="#F19837">is the market rational?</tspan> is a question,</text>
-    <text x="40" y="184" fill="#b0b4bc">and <tspan fill="#FFFFFF" font-weight="700">pure white</tspan> finally stands out.
-      <tspan fill="#1f2128">.</tspan><tspan style="fill:#b0b4bc">Highlights too: </tspan><tspan fill="#e2e4e9" style="fill:#fff3b0">key passage</tspan></text>
+  <!-- Sample prose (aligned highlight pill + colored underline + pure white) -->
+  <g font-size="15.5">
+    <text x="38" y="128" fill="#b0b4bc">Default prose stays a calm soft gray, while <tspan fill="#2EA8E5" font-style="italic">magical contagion</tspan> is a concept,</text>
+    <text x="38" y="156" fill="#b0b4bc"><tspan fill="#5FB236">participants preferred originals</tspan> is a finding, and <tspan fill="#F19837">is the market rational?</tspan> is a question.</text>
+
+    <!-- Line 3 -->
+    <g transform="translate(38, 188)">
+      <rect x="0" y="-17" width="114" height="24" rx="4" fill="#FFD400" fill-opacity="0.28"/>
+      <line x1="2" y1="6.5" x2="112" y2="6.5" stroke="#FFD400" stroke-width="2"/>
+      <text x="57" y="0" text-anchor="middle" fill="#fff3b0" font-size="15">key passage</text>
+
+      <text x="128" y="0" fill="#6e7380">·</text>
+
+      <text x="215" y="0" text-anchor="middle" fill="#b0b4bc" font-size="15.5">consequential claim</text>
+      <line x1="145" y1="4.5" x2="285" y2="4.5" stroke="#FF6666" stroke-width="2.2" stroke-linecap="round"/>
+
+      <text x="299" y="0" fill="#6e7380">·</text>
+      <text x="313" y="0" fill="#b0b4bc">and <tspan fill="#FFFFFF" font-weight="700">pure white</tspan> finally stands out.</text>
+    </g>
   </g>
-  <rect x="566" y="168" width="94" height="22" rx="3" fill="#FFD400" fill-opacity="0.30"/>
-  <text x="40" y="214" font-size="12" fill="#7E8386">Preview illustration — Alt+1…9 text color · Alt+Shift+1…7 highlight · Alt+0 clear · right-click → 🎨 / 🖍️</text>
+
+  <!-- Footer legend (zero emoji font dependency) -->
+  <text x="38" y="232" font-size="11.5" fill="#7E8386">Preview — Alt+1..9 text · Alt+Shift+1..7 highlight · U colored underline · Aa format · F font · Audio pronounce · Alt+0 clear</text>
 </svg>

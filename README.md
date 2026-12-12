@@ -1,10 +1,10 @@
-# Taxonomy Note-Taker for Zotero
+<h1><img src="addon/content/icons/icon.svg" width="38" align="absmiddle" alt="Taxonomy Note-Taker icon"> Taxonomy Note-Taker for Zotero</h1>
 
 Keyboard-first **semantic text colors, background highlights, and colored underlines** for the Zotero 7+ note editor, **customizable default and per-note fonts** (`F` toolbar picker + live library-wide typography), an embedded **`Aa` text-formatting dropdown** and **studio audio pronunciation (`🔊`)** inside the floating palette, a **preview-first Batch Update Library Notes tool**, a **softer default prose color**, and **one-click Obsidian bridge buttons** (via [ZotFlow](https://github.com/duanxianpi/obsidian-zotflow)) for notes and PDF annotations.
 
 It started as a feature request for [Better Notes](https://github.com/windingwind/zotero-better-notes/discussions/1195): coloring a phrase in Zotero normally takes *select → move to the `A` toolbar icon → open the palette → pick one of a few swatches*. With this plugin it is **one keystroke or one click**, using a palette you define.
 
-> **Companion Obsidian Plugin:** Pair with **[ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)** so the 3-mode floating taxonomy palette (`A` Text / `🖍` Highlight / `U` Colored Underline), `Aa` formatting menu, `🔊` pronunciation, and `Alt+1..9` shortcuts stay in 1-to-1 parity across Zotero 7 and Obsidian.
+> **Companion Obsidian Plugins:** Pair with **[Taxonomy Note-Taker for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-notetaker)** (matching 3-mode floating palette, colored underlines, `Aa` formatting, `🔊` pronunciation, and `Alt+1..9` shortcuts) and **[ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)** for seamless PDF & note sync across Zotero 7 and Obsidian.
 
 ![Floating swatch bar preview](docs/preview.svg)
 
