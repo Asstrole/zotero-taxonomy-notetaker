@@ -49,6 +49,7 @@ Six of these hexes are identical to Zotero's own annotation colors, so note colo
 ## Installation
 
 1. Download `zotero-taxonomy-notetaker.xpi` from the [latest release](https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/latest).
+   - **Firefox users:** Left-clicking a `.xpi` link on GitHub causes Firefox to intercept it as a Firefox add-on installation and immediately block/dismiss it. **Right-click** the `.xpi` link and choose **Save Link As…** to save the file.
 2. In Zotero: **Tools → Plugins**, then the gear icon → **Install Plugin From File…**, and pick the `.xpi`.
 3. Open a note, select a word, press `Alt+1` (or click a swatch in the floating bar).
 
