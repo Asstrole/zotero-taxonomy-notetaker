@@ -4,9 +4,18 @@ Keyboard-first **semantic text colors, background highlights, and colored underl
 
 It started as a feature request for [Better Notes](https://github.com/windingwind/zotero-better-notes/discussions/1195): coloring a phrase in Zotero normally takes *select → move to the `A` toolbar icon → open the palette → pick one of a few swatches*. With this plugin it is **one keystroke or one click**, using a palette you define.
 
-> **Companion Obsidian Plugins:** Pair with **[Taxonomy Note-Taker for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-notetaker)** (matching 3-mode floating palette, colored underlines, `Aa` formatting, `🔊` pronunciation, and `Alt+1..9` shortcuts) and **[ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)** for seamless PDF & note sync across Zotero 7 and Obsidian.
+> **Companion Research Suite:**
+> - **[Taxonomy PDF Triage for Zotero 7](https://github.com/Asstrole/zotero-taxonomy-triage)** — optional verbatim-grounded AI first-pass PDF highlighter that automatically inherits your live custom palette from this plugin.
+> - **[Taxonomy Note-Taker for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-notetaker)** — identical 3-mode floating palette, colored underlines, `Aa` formatting, `🔊` pronunciation, `Alt+1..9` shortcuts, and `[!tnt-1..9]` visual summary boxes in Obsidian.
+> - **[ZotLit + ZotFlow Bridge](https://github.com/Asstrole/obsidian-zotlit-zotflow-bridge)** — seamless split-pane PDF & note sync across Zotero 7 and Obsidian.
 
 ![Floating swatch bar preview](docs/preview.svg)
+
+### Visual Taxonomy Summary Notes (`📊`)
+
+Click the **`📊`** button in the PDF Reader toolbar, right-click any PDF/parent item in the library tree, or right-click any note (**📊 Extract Taxonomy Digest**) to generate color-grouped visual summary child notes with clickable `zotero://open-pdf/...` page/annotation back-links:
+
+![Zotero 7 Visual Taxonomy Summary Child Note](docs/summary-boxes.svg)
 
 ## Features
 

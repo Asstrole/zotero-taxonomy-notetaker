@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect width="760" height="350" rx="12" fill="#1f2128" stroke="#363945" stroke-width="1"/>
+  <path d="M 12 0 H 748 A 12 12 0 0 1 760 12 V 40 H 0 V 12 A 12 12 0 0 1 12 0 Z" fill="#2a2d35"/>
+  <line x1="0" y1="40" x2="760" y2="40" stroke="#383c48" stroke-width="1"/>
+
+  <!-- Top chrome -->
+  <circle cx="22" cy="20" r="6" fill="#FF6666"/>
+  <circle cx="40" cy="20" r="6" fill="#FFD400"/>
+  <circle cx="58" cy="20" r="6" fill="#5FB236"/>
+  <text x="78" y="25" font-size="13" font-weight="600" fill="#c4c8d4">Zotero 7 Child Note — Visual Taxonomy Summary</text>
+  <rect x="572" y="9" width="172" height="22" rx="11" fill="#333642" stroke="#484d5c" stroke-width="1"/>
+  <text x="658" y="24" text-anchor="middle" font-size="11" fill="#9ae0ff">Dynamic Slot Boxes · Back-Links</text>
+
+  <!-- Note header -->
+  <text x="28" y="70" font-size="17" font-weight="700" fill="#e6e9f0">PDF Taxonomy Summary — Urban Commons &amp; Neighborhood Trust</text>
+  <text x="28" y="88" font-size="11.5" fill="#8b909c">6 annotations across 3 taxonomy categories · Auto-colored from your active Zotero 7 palette</text>
+
+  <!-- Green Findings Box (blockquote card) -->
+  <g transform="translate(28, 104)">
+    <rect width="704" height="106" rx="8" fill="#5FB236" fill-opacity="0.11" stroke="#5FB236" stroke-opacity="0.35" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="106" rx="2" fill="#5FB236"/>
+    <!-- Banner header -->
+    <rect x="14" y="10" width="380" height="24" rx="5" fill="#5FB236" fill-opacity="0.22"/>
+    <circle cx="28" cy="22" r="5" fill="#5FB236"/>
+    <text x="40" y="26.5" font-size="12.5" font-weight="700" fill="#8be263">Green — Results, Findings, Outcomes (3)</text>
+    <!-- Bullet 1 -->
+    <circle cx="22" cy="52" r="2.5" fill="#8be263"/>
+    <text x="32" y="56" font-size="12.5" fill="#d4d8e0">"Survey responses from 212 gardeners indicate weekly participation raised neighbor trust."</text>
+    <text x="580" y="56" font-size="11.5" font-weight="600" fill="#58b8ff">(p. 101)</text>
+    <!-- Comment sub-bullet -->
+    <circle cx="38" cy="73" r="2" fill="#7E8386"/>
+    <text x="48" y="77" font-size="11.5" font-style="italic" fill="#9da3b0">Note: Primary quantitative outcome; compare with longitudinal lease tenure data.</text>
+    <!-- Bullet 2 -->
+    <circle cx="22" cy="94" r="2.5" fill="#8be263"/>
+    <text x="32" y="98" font-size="12.5" fill="#d4d8e0">"Cross-age mentorship occurred spontaneously in 74% of observed weekend workdays."</text>
+    <text x="580" y="98" font-size="11.5" font-weight="600" fill="#58b8ff">(p. 104)</text>
+  </g>
+
+  <!-- Blue Framework Box (blockquote card) -->
+  <g transform="translate(28, 222)">
+    <rect width="344" height="92" rx="8" fill="#2EA8E5" fill-opacity="0.11" stroke="#2EA8E5" stroke-opacity="0.35" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="92" rx="2" fill="#2EA8E5"/>
+    <rect x="14" y="10" width="290" height="24" rx="5" fill="#2EA8E5" fill-opacity="0.22"/>
+    <circle cx="28" cy="22" r="5" fill="#2EA8E5"/>
+    <text x="40" y="26.5" font-size="12" font-weight="700" fill="#7cd4ff">Blue — Framework, Concepts (2)</text>
+    <circle cx="22" cy="52" r="2.5" fill="#7cd4ff"/>
+    <text x="32" y="56" font-size="12" fill="#d4d8e0">"Theoretical framing draws on third places."</text>
+    <text x="292" y="56" font-size="11" font-weight="600" fill="#58b8ff">(p. 102)</text>
+    <circle cx="22" cy="75" r="2.5" fill="#7cd4ff"/>
+    <text x="32" y="79" font-size="12" fill="#d4d8e0">"Civic stewardship as routine co-presence."</text>
+    <text x="292" y="79" font-size="11" font-weight="600" fill="#58b8ff">(p. 105)</text>
+  </g>
+
+  <!-- Violet Methods Box (blockquote card) -->
+  <g transform="translate(388, 222)">
+    <rect width="344" height="92" rx="8" fill="#9956BE" fill-opacity="0.12" stroke="#9956BE" stroke-opacity="0.4" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="92" rx="2" fill="#9956BE"/>
+    <rect x="14" y="10" width="296" height="24" rx="5" fill="#9956BE" fill-opacity="0.24"/>
+    <circle cx="28" cy="22" r="5" fill="#9956BE"/>
+    <text x="40" y="26.5" font-size="12" font-weight="700" fill="#cfa0ee">Violet — Methods, Questions (1)</text>
+    <circle cx="22" cy="52" r="2.5" fill="#cfa0ee"/>
+    <text x="32" y="56" font-size="12" fill="#d4d8e0">"How gardeners describe shared plots over</text>
+    <text x="32" y="73" font-size="12" fill="#d4d8e0">a full growing season." <tspan fill="#58b8ff" font-weight="600">(p. 101)</tspan></text>
+  </g>
+
+  <!-- Footer -->
+  <text x="28" y="335" font-size="11" fill="#7E8386">Generated in 1 click from the PDF Reader toolbar, item tree, or note context menu · Click any (p. X) link to jump to the exact PDF highlight</text>
+</svg>
