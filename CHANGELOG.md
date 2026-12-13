@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 — 2026-12-13
+
+- **PDF Annotations → Colored Visual Summary Notes (Item Tree, Reader Menu & Toolbar):** Added `📊 Build Taxonomy Summary Note from PDF Annotations` (and `📋 Copy PDF Taxonomy Summary as Markdown`) to the library item right-click menu (`zotero-itemmenu`), PDF Reader annotation context menu, and PDF Reader toolbar (`📊`). Reads all highlights, colored underlines, and notes from selected PDFs (or parent items' PDFs), matches annotation colors dynamically against your live named taxonomy slots (`<= 72` RGB distance, with automatic fallback category boxes for custom unmapped colors), preserves annotation comments as structured sub-bullets, and includes clickable `zotero://open-pdf/...?page=P&annotation=KEY` page back-links that companion ZotFlow converts to live Obsidian links.
+- **Unified Visual-Book-Style Colored Summary Boxes:** Upgraded both PDF-derived summary notes and note-derived `📊 Extract Taxonomy Digest → Create Summary Note` to share a clean Zotero-safe ProseMirror HTML formatter rendering distinct color-accented category blocks (`<blockquote>` cards with color-tinted category headers).
+
 ## 1.2.0 — 2026-12-13
 
 - **Extract Taxonomy Digest (Right-Click Submenu):** Added `📊 Extract Taxonomy Digest` to the note editor context menu with two 1-click actions: **Copy Digest as Markdown (Grouped by Color)** and **Create Summary Note (Grouped by Color)** — automatically scans text colors, background highlights, and colored underlines, groups passages under their named semantic meanings, and creates a styled sibling/child summary note or Markdown clipboard output.

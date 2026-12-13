@@ -222,7 +222,10 @@
   let alive = false;
   let lastAppliedAction = null;
   let readerHandler = null;
+  let readerToolbarHandler = null;
   let prefPaneID = null;
+  const itemMenuListeners = [];
+  const ITEM_MENU_CLASS = `${NS}-itemmenu`;
 
   // ── system fonts & per-note font map ───────────────────────────────────────
   function getSystemFonts() {
@@ -700,6 +703,29 @@
       `  text-underline-offset: 2px;\n` +
       `}\n`;
 
+    // Visual-Book-style colored summary box styling for category blockquotes
+    let boxCSS =
+      `.primary-editor blockquote {\n` +
+      `  border-radius: 6px; padding: 8px 12px; margin: 10px 0;\n` +
+      `  background: rgba(128, 128, 128, 0.06);\n` +
+      `}\n` +
+      `.primary-editor blockquote h2 { margin: 0 0 6px 0; padding: 2px 4px; border-radius: 4px; }\n` +
+      `.primary-editor blockquote ul { margin: 4px 0 0 0; }\n`;
+    for (const s of [...NUMERIC_SLOTS, "soft"]) {
+      const info = slotInfo(s);
+      const rgb = hexToRgbTuple(info.hex);
+      if (!rgb) continue;
+      const [r, g, b] = rgb;
+      const rgbStr = `rgb(${r}, ${g}, ${b})`;
+      const hexLower = info.hex.toLowerCase();
+      boxCSS +=
+        `.primary-editor blockquote:has(h2 span[style*="${hexLower}" i]),\n` +
+        `.primary-editor blockquote:has(h2 span[style*="${rgbStr}" i]) {\n` +
+        `  border-left: 4px solid ${info.hex};\n` +
+        `  background: rgba(${r}, ${g}, ${b}, 0.08);\n` +
+        `}\n`;
+    }
+
     const uiCSS = `
 /* Compact toolbar protection — keeps native buttons from wrapping on narrow panes */
 .toolbar { flex-wrap: nowrap !important; }
@@ -882,7 +908,7 @@
   #${FONT_POP_ID} .${NS}-f-size button, #${FONT_POP_ID} .${NS}-f-foot button { border-color: rgba(255, 255, 255, 0.18); }
 }
 `;
-    return prose + typography + underlineCSS + uiCSS;
+    return prose + typography + underlineCSS + boxCSS + uiCSS;
   }
 
   function injectCSS(doc, editor) {
@@ -1914,6 +1940,13 @@
             append({ label: "📝 Open Literature Note in Obsidian", onCommand: () => openReaderTarget(reader, key, "note") });
           }
         }
+        append({
+          label: "📊 Build Taxonomy Summary Note from PDF Annotations",
+          onCommand: () => {
+            const att = Zotero.Items.get(reader.itemID);
+            if (att) buildPDFTaxonomySummaryNote([att], { win: Zotero.getMainWindow() });
+          },
+        });
         if (getPref("reader.pronounceItem") && key) {
           try {
             const att = Zotero.Items.get(reader.itemID);
@@ -1935,6 +1968,29 @@
       }
     };
     Zotero.Reader.registerEventListener("createAnnotationContextMenu", readerHandler, addonID);
+
+    readerToolbarHandler = (event) => {
+      try {
+        const { reader, doc, append } = event;
+        if (!reader || !doc || typeof append !== "function") return;
+        const btn = doc.createElement("button");
+        btn.type = "button";
+        btn.className = `toolbar-button ${NS}-reader-summary-btn`;
+        btn.textContent = "📊";
+        btn.title = "Build Taxonomy Summary Note from PDF Annotations";
+        btn.setAttribute("aria-label", btn.title);
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const att = Zotero.Items.get(reader.itemID);
+          if (att) buildPDFTaxonomySummaryNote([att], { win: Zotero.getMainWindow() });
+        });
+        append(btn);
+      } catch (e) {
+        logError(e);
+      }
+    };
+    Zotero.Reader.registerEventListener("renderToolbar", readerToolbarHandler, addonID);
   }
 
   // ── note editor toolbar buttons (F Font Picker + Obsidian Gem Icon) ────────
@@ -2228,10 +2284,10 @@
       if (slotInfo(k).hex === norm) return k;
     }
     let best = null;
-    let bestDist = 72;
+    let bestDist = Infinity;
     for (const k of keys) {
       const d = rgbDistance(norm, slotInfo(k).hex);
-      if (d < bestDist) {
+      if (d <= 72 && d < bestDist) {
         bestDist = d;
         best = k;
       }
@@ -2245,6 +2301,74 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function formatTaxonomySummary(groups, opts = {}) {
+    const list = Array.isArray(groups) ? groups : [];
+    const totalItems = list.reduce((acc, g) => acc + (g.items ? g.items.length : 0), 0);
+    const prefix = opts.headingPrefix || "Taxonomy Summary";
+    const title = opts.title ? String(opts.title).trim() : "";
+    const headingTitle = title ? `${prefix} — ${title}` : prefix;
+
+    const mdLines = [`## 📊 ${headingTitle}`, ""];
+    const htmlParts = [`<h1>📊 ${escapeHTMLText(headingTitle)}</h1>`];
+    if (list.length) {
+      const catWord = list.length === 1 ? "category" : "categories";
+      const subText =
+        `${totalItems} coded passage${totalItems === 1 ? "" : "s"} across ${list.length} ${catWord}` +
+        (opts.subtitle ? ` · ${opts.subtitle}` : "");
+      htmlParts.push(`<p><em>${escapeHTMLText(subText)}</em></p>`);
+    }
+
+    for (const g of list) {
+      const head = `${g.emoji} ${g.name}${g.label ? ` — ${g.label}` : ""} (${g.items.length})`;
+      const hexLower = validHex(g.hex, "#888888").toLowerCase();
+      const bannerBg = (hexLower === "#ffffff" ? "#999999" : hexLower) + "30";
+      mdLines.push(`### ${head}`);
+      htmlParts.push(
+        `<blockquote><h2><span style="background-color: ${bannerBg}"><span style="color: ${validHex(g.hex, "#888888")}">${escapeHTMLText(head)}</span></span></h2><ul>`
+      );
+      for (const it of g.items) {
+        const mdSuffix =
+          it.kind === "highlight"
+            ? " *(highlight)*"
+            : it.kind === "underline"
+            ? " *(underline)*"
+            : it.kind === "note"
+            ? " *(note)*"
+            : it.kind === "image"
+            ? " *(image)*"
+            : "";
+        const mdLink = it.linkUrl ? ` ([p. ${it.pageDisplay || "PDF"}](${it.linkUrl}))` : "";
+        mdLines.push(`- ${it.text}${mdSuffix}${mdLink}`);
+        if (it.comment) mdLines.push(`  - *Note:* ${it.comment}`);
+
+        const htmlSuffix =
+          it.kind === "highlight"
+            ? " <em>(highlight)</em>"
+            : it.kind === "underline"
+            ? " <em>(underline)</em>"
+            : it.kind === "note"
+            ? " <em>(note)</em>"
+            : it.kind === "image"
+            ? " <em>(image)</em>"
+            : "";
+        const htmlLink = it.linkUrl
+          ? ` (<a href="${escapeHTMLText(it.linkUrl)}">p. ${escapeHTMLText(it.pageDisplay || "PDF")}</a>)`
+          : "";
+        const commentBlock = it.comment
+          ? `<ul><li><p><em>Note:</em> ${escapeHTMLText(it.comment)}</p></li></ul>`
+          : "";
+        htmlParts.push(`<li><p>${escapeHTMLText(it.text)}${htmlSuffix}${htmlLink}</p>${commentBlock}</li>`);
+      }
+      mdLines.push("");
+      htmlParts.push("</ul></blockquote>");
+    }
+
+    return {
+      markdown: mdLines.join("\n").trimEnd(),
+      html: `<div data-schema-version="9">${htmlParts.join("")}</div>`,
+    };
   }
 
   function extractTaxonomyDigest(html, noteTitle = "") {
@@ -2272,6 +2396,9 @@
         slotKey: slotKey || "",
         kind,
         text: cleanText,
+        comment: "",
+        linkUrl: "",
+        pageDisplay: "",
         hex: info ? info.hex : hex,
         emoji: slotKey ? SLOT_EMOJI[slotKey] || "🎨" : "🎨",
         name: info ? info.name : hex,
@@ -2299,6 +2426,7 @@
       if (!map.has(it.groupId)) {
         map.set(it.groupId, {
           groupId: it.groupId,
+          slotKey: it.slotKey,
           emoji: it.emoji,
           name: it.name,
           label: it.label,
@@ -2317,31 +2445,240 @@
       return a.name.localeCompare(b.name);
     });
 
-    const mdLines = [];
-    if (noteTitle) mdLines.push(`## 📊 Taxonomy Digest — ${noteTitle}`, "");
-    const htmlParts = [];
-    htmlParts.push(`<h1>📊 Taxonomy Digest${noteTitle ? ` — ${escapeHTMLText(noteTitle)}` : ""}</h1>`);
-
-    for (const g of groups) {
-      const head = `${g.emoji} ${g.name}${g.label ? ` — ${g.label}` : ""} (${g.items.length})`;
-      mdLines.push(`### ${head}`);
-      htmlParts.push(`<h2><span style="color: ${g.hex}">${escapeHTMLText(head)}</span></h2><ul>`);
-      for (const it of g.items) {
-        const suffix = it.kind === "highlight" ? " *(highlight)*" : it.kind === "underline" ? " *(underline)*" : "";
-        mdLines.push(`- ${it.text}${suffix}`);
-        const htmlSuffix = it.kind === "highlight" ? " <em>(highlight)</em>" : it.kind === "underline" ? " <em>(underline)</em>" : "";
-        htmlParts.push(`<li>${escapeHTMLText(it.text)}${htmlSuffix}</li>`);
-      }
-      mdLines.push("");
-      htmlParts.push("</ul>");
-    }
-
+    const formatted = formatTaxonomySummary(groups, { title: noteTitle, headingPrefix: "Taxonomy Digest" });
     return {
       items,
       groups,
-      markdown: mdLines.join("\n").trimEnd(),
-      html: `<div data-schema-version="9">${htmlParts.join("")}</div>`,
+      markdown: formatted.markdown,
+      html: formatted.html,
     };
+  }
+
+  // ── PDF Annotation → Colored Visual Summary Boxes (Layer 1) ───────────────
+  function zoteroOpenPdfURL(att, pdfPage, annKey) {
+    if (!att || !att.key) return "";
+    let libSeg = "library";
+    try {
+      const lib = Zotero.Libraries.get(att.libraryID);
+      if (lib && lib.libraryType === "group") {
+        const gid = Zotero.Groups.getGroupIDFromLibraryID(att.libraryID);
+        if (gid) libSeg = `groups/${gid}`;
+      }
+    } catch (_) {
+      /* default personal library */
+    }
+    const pageInt = Number.isInteger(pdfPage) && pdfPage > 0 ? pdfPage : 1;
+    const base = `zotero://open-pdf/${libSeg}/items/${att.key}?page=${pageInt}`;
+    return annKey ? `${base}&annotation=${encodeURIComponent(String(annKey))}` : base;
+  }
+
+  function isPDFAttachmentItem(it) {
+    if (!it || it.deleted || !it.isAttachment || !it.isAttachment()) return false;
+    try {
+      if (typeof it.isPDFAttachment === "function" && it.isPDFAttachment()) return true;
+      if (it.attachmentContentType === "application/pdf") return true;
+      if (typeof it.getField === "function" && /\.pdf$/i.test(String(it.getField("title") || ""))) return true;
+    } catch (_) {
+      /* ignore */
+    }
+    return false;
+  }
+
+  async function resolvePDFAttachmentsFromItems(items) {
+    const out = [];
+    const seen = new Set();
+    const pushAtt = (att) => {
+      if (att && !seen.has(att.id) && isPDFAttachmentItem(att)) {
+        seen.add(att.id);
+        out.push(att);
+      }
+    };
+    for (const it of items || []) {
+      if (!it || it.deleted) continue;
+      if (it.isAttachment && it.isAttachment()) {
+        pushAtt(it);
+      } else if (it.isRegularItem && it.isRegularItem()) {
+        try {
+          if (typeof it.loadDataType === "function" && (!it.isLoaded || !it.isLoaded("childItems"))) {
+            await it.loadDataType("childItems");
+          }
+          const attIDs = it.getAttachments ? it.getAttachments() : [];
+          for (const id of attIDs) {
+            const att = Zotero.Items.get(id) || (await Zotero.Items.getAsync(id));
+            pushAtt(att);
+          }
+        } catch (e) {
+          logError(e);
+        }
+      }
+    }
+    return out;
+  }
+
+  async function extractPDFAnnotationDigest(attachments, opts = {}) {
+    const items = [];
+    for (const att of attachments || []) {
+      if (!att || att.deleted || typeof att.getAnnotations !== "function") continue;
+      try {
+        if (typeof att.loadDataType === "function" && (!att.isLoaded || !att.isLoaded("childItems"))) {
+          await att.loadDataType("childItems");
+        }
+      } catch (e) {
+        logError(e);
+      }
+      const anns = (att.getAnnotations() || [])
+        .filter((a) => a && !a.deleted)
+        .sort((a, b) => String(a.annotationSortIndex || "").localeCompare(String(b.annotationSortIndex || "")));
+
+      for (const a of anns) {
+        const type = String(a.annotationType || "highlight").toLowerCase();
+        const rawText = String(a.annotationText || "").replace(/\s+/g, " ").trim();
+        const rawComment = String(a.annotationComment || "").replace(/\s+/g, " ").trim();
+        let text = "";
+        let comment = "";
+        let kind = type;
+        if (rawText) {
+          text = rawText;
+          comment = rawComment;
+        } else if (rawComment) {
+          text = type === "image" ? `[Image] ${rawComment}` : rawComment;
+          comment = "";
+          kind = type || "note";
+        } else {
+          continue;
+        }
+
+        let pageIndex = null;
+        try {
+          const pos = typeof a.annotationPosition === "string" ? JSON.parse(a.annotationPosition) : a.annotationPosition;
+          if (pos && Number.isInteger(pos.pageIndex) && pos.pageIndex >= 0) pageIndex = pos.pageIndex;
+        } catch (_) {
+          /* ignore */
+        }
+        const pageLabel = String(a.annotationPageLabel || "").trim();
+        const pdfPage = pageIndex !== null ? pageIndex + 1 : /^\d+$/.test(pageLabel) ? parseInt(pageLabel, 10) : 1;
+        const pageDisplay = pageLabel || String(pdfPage);
+
+        const normHex = normalizeColorToHex(a.annotationColor || "");
+        const slotKey = normHex ? matchHexToSlotKey(normHex) : null;
+        const info = slotKey ? slotInfo(slotKey) : null;
+        const groupId = slotKey || (normHex ? `other:${normHex}` : "other:uncolored");
+        const hex = info ? info.hex : normHex || "#888888";
+        const emoji = slotKey ? SLOT_EMOJI[slotKey] || "🎨" : "🎨";
+        const name = info ? info.name : normHex || "Uncategorized";
+        const label = info ? info.label : normHex ? "Custom Color" : "Uncolored Annotation";
+
+        items.push({
+          groupId,
+          slotKey: slotKey || "",
+          kind,
+          text,
+          comment,
+          linkUrl: zoteroOpenPdfURL(att, pdfPage, a.key),
+          pageDisplay,
+          hex,
+          emoji,
+          name,
+          label,
+        });
+      }
+    }
+
+    const orderKeys = [...NUMERIC_SLOTS, "soft"];
+    const map = new Map();
+    for (const it of items) {
+      if (!map.has(it.groupId)) {
+        map.set(it.groupId, {
+          groupId: it.groupId,
+          slotKey: it.slotKey,
+          emoji: it.emoji,
+          name: it.name,
+          label: it.label,
+          hex: it.hex,
+          items: [],
+        });
+      }
+      map.get(it.groupId).items.push(it);
+    }
+    const groups = [...map.values()].sort((a, b) => {
+      const ia = orderKeys.indexOf(a.groupId);
+      const ib = orderKeys.indexOf(b.groupId);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    const formatted = formatTaxonomySummary(groups, {
+      title: opts.title || "",
+      headingPrefix: "Taxonomy Summary",
+      subtitle: opts.subtitle || "PDF Annotations",
+    });
+    return {
+      items,
+      groups,
+      markdown: formatted.markdown,
+      html: formatted.html,
+    };
+  }
+
+  async function buildPDFTaxonomySummaryNote(itemsOrAttachments, opts = {}) {
+    const win = opts.win || Zotero.getMainWindow();
+    const arr = Array.isArray(itemsOrAttachments) ? itemsOrAttachments : itemsOrAttachments ? [itemsOrAttachments] : [];
+    const atts = await resolvePDFAttachmentsFromItems(arr);
+    if (!atts.length) {
+      if (!opts.silent) toastError(win, "Taxonomy Note-Taker", "No PDF attachment found in the current selection.");
+      return { note: null, digest: { items: [], groups: [], markdown: "", html: "" } };
+    }
+
+    const parentIDs = [...new Set(atts.map((a) => a.parentID).filter(Boolean))];
+    const sharedParent =
+      parentIDs.length === 1 ? Zotero.Items.get(parentIDs[0]) || (await Zotero.Items.getAsync(parentIDs[0])) : null;
+    const title =
+      opts.title ||
+      (sharedParent && typeof sharedParent.getField === "function" ? sharedParent.getField("title") : "") ||
+      (typeof atts[0].getField === "function" ? atts[0].getField("title") : "") ||
+      "PDF";
+
+    const digest = await extractPDFAnnotationDigest(atts, { title });
+    if (!digest.items.length) {
+      if (!opts.silent) toastError(win, "Taxonomy Note-Taker", "No color-coded PDF annotations found to summarize.");
+      return { note: null, digest };
+    }
+
+    if (opts.copyMarkdownOnly) {
+      Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(digest.markdown);
+      if (!opts.silent) {
+        toastError(
+          win,
+          "Taxonomy Note-Taker",
+          `Copied ${digest.items.length} PDF annotation(s) across ${digest.groups.length} categor${digest.groups.length === 1 ? "y" : "ies"} as Markdown.`,
+          3000
+        );
+      }
+      return { note: null, digest };
+    }
+
+    const note = new Zotero.Item("note");
+    note.libraryID = sharedParent ? sharedParent.libraryID : atts[0].libraryID;
+    if (sharedParent) {
+      note.parentID = sharedParent.id;
+    } else {
+      const colls = atts[0].getCollections ? atts[0].getCollections() : [];
+      if (colls && colls.length) note.setCollections(colls);
+    }
+    note.setNote(digest.html);
+    await note.saveTx();
+
+    if (!opts.silent) {
+      toastError(
+        win,
+        "Taxonomy Note-Taker",
+        `Created Visual Summary Note (${digest.items.length} annotation${digest.items.length === 1 ? "" : "s"}, ${digest.groups.length} categor${digest.groups.length === 1 ? "y" : "ies"}).`,
+        3200
+      );
+    }
+    return { note, digest };
   }
 
   async function copyDigestFromEditor(editor) {
@@ -2610,6 +2947,108 @@
     win.document.getElementById(TOOLS_ITEM_ID)?.remove();
   }
 
+  // ── Library Item Tree Context Menu (zotero-itemmenu) ───────────────────────
+  function selectionHasPDFSync(items) {
+    for (const it of items || []) {
+      try {
+        if (!it || it.deleted) continue;
+        if (isPDFAttachmentItem(it)) return true;
+        if (it.isRegularItem && it.isRegularItem()) {
+          const attIDs = it.getAttachments ? it.getAttachments() : [];
+          if (attIDs.length) {
+            for (const id of attIDs) {
+              const att = Zotero.Items.get(id);
+              if (!att || isPDFAttachmentItem(att)) return true;
+            }
+          }
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    return false;
+  }
+
+  function attachItemMenu(win) {
+    if (isDead(win) || !win.document) return;
+    const doc = win.document;
+    const popup = doc.getElementById("zotero-itemmenu");
+    if (!popup || itemMenuListeners.some((r) => r.popup === popup)) return;
+
+    const clear = () => {
+      try {
+        popup.querySelectorAll(`.${ITEM_MENU_CLASS}`).forEach((n) => n.remove());
+      } catch (_) {
+        /* ignore */
+      }
+    };
+
+    const onShowing = (ev) => {
+      if (ev.target !== popup) return;
+      clear();
+      if (!alive) return;
+      try {
+        const selected = win.ZoteroPane?.getSelectedItems?.() || [];
+        if (!selectionHasPDFSync(selected)) return;
+
+        const sep = doc.createXULElement("menuseparator");
+        sep.className = ITEM_MENU_CLASS;
+
+        const miNote = doc.createXULElement("menuitem");
+        miNote.id = `${NS}-itemmenu-pdf-summary`;
+        miNote.className = ITEM_MENU_CLASS;
+        miNote.setAttribute("label", "📊 Build Taxonomy Summary Note from PDF Annotations");
+        miNote.addEventListener("command", () => {
+          const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
+          buildPDFTaxonomySummaryNote(sel, { win }).catch(logError);
+        });
+
+        const miCopy = doc.createXULElement("menuitem");
+        miCopy.id = `${NS}-itemmenu-pdf-copy`;
+        miCopy.className = ITEM_MENU_CLASS;
+        miCopy.setAttribute("label", "📋 Copy PDF Taxonomy Summary as Markdown");
+        miCopy.addEventListener("command", () => {
+          const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
+          buildPDFTaxonomySummaryNote(sel, { win, copyMarkdownOnly: true }).catch(logError);
+        });
+
+        popup.appendChild(sep);
+        popup.appendChild(miNote);
+        popup.appendChild(miCopy);
+      } catch (e) {
+        logError(e);
+      }
+    };
+
+    const onHidden = (ev) => {
+      if (ev.target === popup) clear();
+    };
+
+    popup.addEventListener("popupshowing", onShowing);
+    popup.addEventListener("popuphidden", onHidden);
+    itemMenuListeners.push({ popup, onShowing, onHidden });
+  }
+
+  function detachItemMenu(win) {
+    if (isDead(win) || !win.document) return;
+    const popup = win.document.getElementById("zotero-itemmenu");
+    for (let i = itemMenuListeners.length - 1; i >= 0; i--) {
+      const rec = itemMenuListeners[i];
+      if (!popup || rec.popup === popup) {
+        if (!isDead(rec.popup)) {
+          try {
+            rec.popup.removeEventListener("popupshowing", rec.onShowing);
+            rec.popup.removeEventListener("popuphidden", rec.onHidden);
+            rec.popup.querySelectorAll(`.${ITEM_MENU_CLASS}`).forEach((n) => n.remove());
+          } catch (_) {
+            /* ignore */
+          }
+        }
+        itemMenuListeners.splice(i, 1);
+      }
+    }
+  }
+
   // ── attach to an EditorInstance ────────────────────────────────────────────
   async function waitForCore(editor, ms = 8000) {
     const t0 = Date.now();
@@ -2816,7 +3255,11 @@
       pronounceText,
       exportPaletteJSON,
       importPaletteJSON,
+      formatTaxonomySummary,
       extractTaxonomyDigest,
+      resolvePDFAttachmentsFromItems,
+      extractPDFAnnotationDigest,
+      buildPDFTaxonomySummaryNote,
       copyDigestFromEditor,
       createDigestNoteFromEditor,
       batchPreviewNotes,
@@ -2836,22 +3279,30 @@
         observePrefs();
         registerReaderMenu();
         await registerPrefPane();
-        for (const win of Zotero.getMainWindows()) addToolsMenuItem(win);
+        for (const win of Zotero.getMainWindows()) {
+          addToolsMenuItem(win);
+          attachItemMenu(win);
+        }
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
         log(`v${addonVersion} started`);
       },
       async onMainWindowLoad(win) {
         addToolsMenuItem(win);
+        attachItemMenu(win);
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
       },
       async onMainWindowUnload(win) {
         removeToolsMenuItem(win);
+        detachItemMenu(win);
         sweepDead();
       },
       async onShutdown() {
         alive = false;
         unpatchRegister();
-        for (const win of Zotero.getMainWindows()) removeToolsMenuItem(win);
+        for (const win of Zotero.getMainWindows()) {
+          removeToolsMenuItem(win);
+          detachItemMenu(win);
+        }
         for (const id of prefObservers.splice(0)) {
           try {
             Zotero.Prefs.unregisterObserver(id);
@@ -2866,6 +3317,14 @@
             /* ignore */
           }
           readerHandler = null;
+        }
+        if (readerToolbarHandler) {
+          try {
+            Zotero.Reader.unregisterEventListener("renderToolbar", readerToolbarHandler);
+          } catch (_) {
+            /* ignore */
+          }
+          readerToolbarHandler = null;
         }
         for (const [popup, handler] of popupListeners.splice(0)) {
           if (isDead(popup)) continue;
