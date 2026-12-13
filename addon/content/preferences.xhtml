@@ -52,13 +52,14 @@
 
   <groupbox>
     <label><html:h2>Taxonomy palette (Text Color, Highlight &amp; Colored Underline)</html:h2></label>
-    <html:div class="tnt-hint">Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+R</html:code> repeats your last color/highlight/underline; <html:code>Alt+M</html:code> cycles palette mode; <html:code>Alt+0</html:code> clears all three; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
+    <html:div class="tnt-hint">Uncheck <html:strong>Show</html:strong> on any color to hide it from the floating bar and right-click menus for a compact truncated palette (existing passages remain recognized in Taxonomy Digest &amp; Batch Update). Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+R</html:code> repeats your last color/highlight/underline; <html:code>Alt+M</html:code> cycles palette mode; <html:code>Alt+0</html:code> clears all three; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
     <html:table>
       <html:thead>
-        <html:tr><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
+        <html:tr><html:th>Show</html:th><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
       </html:thead>
       <html:tbody>
         <html:tr>
+          <html:td><checkbox id="tnt-show-1" aria-label="Show slot 1" preference="extensions.taxonomy-notetaker.color.1.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+1</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+1</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-1" preference="extensions.taxonomy-notetaker.color.1.hex"/></html:td>
@@ -66,6 +67,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.1.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-2" aria-label="Show slot 2" preference="extensions.taxonomy-notetaker.color.2.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+2</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+2</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-2" preference="extensions.taxonomy-notetaker.color.2.hex"/></html:td>
@@ -73,6 +75,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.2.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-3" aria-label="Show slot 3" preference="extensions.taxonomy-notetaker.color.3.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+3</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+3</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-3" preference="extensions.taxonomy-notetaker.color.3.hex"/></html:td>
@@ -80,6 +83,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.3.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-4" aria-label="Show slot 4" preference="extensions.taxonomy-notetaker.color.4.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+4</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+4</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-4" preference="extensions.taxonomy-notetaker.color.4.hex"/></html:td>
@@ -87,6 +91,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.4.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-5" aria-label="Show slot 5" preference="extensions.taxonomy-notetaker.color.5.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+5</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+5</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-5" preference="extensions.taxonomy-notetaker.color.5.hex"/></html:td>
@@ -94,6 +99,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.5.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-6" aria-label="Show slot 6" preference="extensions.taxonomy-notetaker.color.6.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+6</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+6</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-6" preference="extensions.taxonomy-notetaker.color.6.hex"/></html:td>
@@ -101,6 +107,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.6.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-7" aria-label="Show slot 7" preference="extensions.taxonomy-notetaker.color.7.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+7</html:code></html:td>
           <html:td class="tnt-muted"><html:code>Alt+Shift+7</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-7" preference="extensions.taxonomy-notetaker.color.7.hex"/></html:td>
@@ -108,6 +115,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.7.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-8" aria-label="Show slot 8" preference="extensions.taxonomy-notetaker.color.8.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+8</html:code></html:td>
           <html:td class="tnt-muted"><html:code>—</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-8" preference="extensions.taxonomy-notetaker.color.8.hex"/></html:td>
@@ -115,6 +123,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.8.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-9" aria-label="Show slot 9" preference="extensions.taxonomy-notetaker.color.9.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+9</html:code></html:td>
           <html:td class="tnt-muted"><html:code>—</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-9" preference="extensions.taxonomy-notetaker.color.9.hex"/></html:td>
@@ -122,6 +131,7 @@
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.9.label"/></html:td>
         </html:tr>
         <html:tr>
+          <html:td><checkbox id="tnt-show-soft" aria-label="Show soft gray" preference="extensions.taxonomy-notetaker.color.soft.enabled" native="true"/></html:td>
           <html:td><html:code>Alt+Shift+8</html:code></html:td>
           <html:td class="tnt-muted"><html:code>—</html:code></html:td>
           <html:td><html:input type="color" id="tnt-color-soft" preference="extensions.taxonomy-notetaker.color.soft.hex"/></html:td>
@@ -150,7 +160,14 @@
     <checkbox label="Background shortcuts (Alt+Shift+1..7, Alt+Shift+0)" preference="extensions.taxonomy-notetaker.shortcuts.background" native="true"/>
     <checkbox label="Floating quick-swatch bar above selected text" preference="extensions.taxonomy-notetaker.bar.enabled" native="true"/>
     <checkbox label="Show shortcut digits inside the swatch dots" preference="extensions.taxonomy-notetaker.bar.showDigits" native="true"/>
+    <html:div class="tnt-row">
+      <checkbox label="Mode [A] Text Color" preference="extensions.taxonomy-notetaker.bar.showModeText" native="true"/>
+      <checkbox label="Mode [🖍] Highlight" preference="extensions.taxonomy-notetaker.bar.showModeHighlight" native="true"/>
+      <checkbox label="Mode [U̲] Colored Underline" preference="extensions.taxonomy-notetaker.bar.showModeUnderline" native="true"/>
+    </html:div>
+    <html:div class="tnt-hint">When only 1 mode is checked above, the floating palette automatically switches to that mode and hides the mode switcher pill.</html:div>
     <checkbox label="Include &quot;Aa&quot; Text Formatting menu (Bold, Headings, Lists, Math…) inside the floating bar" preference="extensions.taxonomy-notetaker.bar.showFormatMenu" native="true"/>
+    <checkbox label="Include &quot;🧹&quot; Clear Color / Highlight / Underline button inside the floating bar" preference="extensions.taxonomy-notetaker.bar.showClearButton" native="true"/>
     <checkbox label="Include &quot;🔊&quot; Studio Audio Pronunciation in the floating bar &amp; note right-click menu" preference="extensions.taxonomy-notetaker.bar.showPronounce" native="true"/>
     <html:div class="tnt-row">
       <label value="Pronunciation accent:"/>

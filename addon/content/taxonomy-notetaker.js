@@ -114,6 +114,22 @@
     return "";
   }
 
+  function isSlotEnabled(slot) {
+    return getPref(`color.${slot}.enabled`) !== false;
+  }
+
+  function visibleNumericSlots() {
+    return NUMERIC_SLOTS.filter((s) => isSlotEnabled(s));
+  }
+
+  function getEnabledBarModes() {
+    const out = [];
+    if (getPref("bar.showModeText") !== false) out.push("text");
+    if (getPref("bar.showModeHighlight") !== false) out.push("bg");
+    if (getPref("bar.showModeUnderline") !== false) out.push("underline");
+    return out;
+  }
+
   function slotInfo(slot) {
     const d = SLOT_DEFAULTS[slot];
     return {
@@ -121,6 +137,7 @@
       hex: validHex(getPref(`color.${slot}.hex`), d[0]),
       name: String(getPref(`color.${slot}.name`) || d[1]),
       label: String(getPref(`color.${slot}.label`) || d[2]),
+      enabled: isSlotEnabled(slot),
     };
   }
 
@@ -405,7 +422,8 @@
     if (!action) return;
     const doc = editor?._iframeWindow?.document;
     if (action.cycleMode) {
-      const order = ["text", "background", "underline"];
+      const enabledPrefOrder = getEnabledBarModes().map((m) => (m === "bg" ? "background" : m));
+      const order = enabledPrefOrder.length ? enabledPrefOrder : ["text", "background", "underline"];
       const cur = order.indexOf(getPref("bar.mode"));
       const next = order[(cur + 1) % order.length];
       setPref("bar.mode", next);
@@ -1112,79 +1130,102 @@
 
     const render = () => {
       while (bar.firstChild) bar.firstChild.remove();
-      const mode = getMode();
+      const enabledModes = getEnabledBarModes();
+      const rawMode = getMode();
+      const mode = enabledModes.length === 0 ? null : enabledModes.includes(rawMode) ? rawMode : enabledModes[0];
+      if (mode && mode !== rawMode) {
+        setPref("bar.mode", mode === "bg" ? "background" : mode);
+      }
       const showDigits = !!getPref("bar.showDigits");
+      let hasLeftContent = false;
 
-      // 3-mode segmented switcher: Text Color | Highlight | Colored Underline
-      const modesWrap = doc.createElement("span");
-      modesWrap.className = `${NS}-modes`;
-      const modeSpecs = [
-        { id: "text", pref: "text", label: "A", title: "Mode: Text Color" },
-        { id: "bg", pref: "background", label: "🖍", title: "Mode: Background Highlight" },
-        { id: "underline", pref: "underline", label: "U", title: "Mode: Colored Underline", underline: true },
-      ];
-      for (const ms of modeSpecs) {
-        const mb = doc.createElement("button");
-        mb.type = "button";
-        mb.className = `${NS}-mode-btn` + (mode === ms.id ? ` ${NS}-active` : "");
-        mb.textContent = ms.label;
-        if (ms.underline) mb.style.textDecoration = "underline";
-        mb.title = ms.title;
-        mb.setAttribute("data-mode", ms.pref);
-        mb.addEventListener("click", (e) => {
-          stop(e);
-          setPref("bar.mode", ms.pref);
-          render();
-        });
-        modesWrap.appendChild(mb);
-      }
-      bar.appendChild(modesWrap);
-
-      const slots = mode === "text" ? [...NUMERIC_SLOTS, "soft"] : NUMERIC_SLOTS;
-      for (const s of slots) {
-        if (s === "soft") {
-          const sep = doc.createElement("span");
-          sep.className = `${NS}-sep`;
-          bar.appendChild(sep);
+      // Segmented mode switcher: shown ONLY when >= 2 modes are enabled!
+      if (enabledModes.length >= 2) {
+        const modesWrap = doc.createElement("span");
+        modesWrap.className = `${NS}-modes`;
+        const modeSpecs = [
+          { id: "text", pref: "text", label: "A", title: "Mode: Text Color" },
+          { id: "bg", pref: "background", label: "🖍", title: "Mode: Background Highlight" },
+          { id: "underline", pref: "underline", label: "U", title: "Mode: Colored Underline", underline: true },
+        ];
+        for (const ms of modeSpecs) {
+          if (!enabledModes.includes(ms.id)) continue;
+          const mb = doc.createElement("button");
+          mb.type = "button";
+          mb.className = `${NS}-mode-btn` + (mode === ms.id ? ` ${NS}-active` : "");
+          mb.textContent = ms.label;
+          if (ms.underline) mb.style.textDecoration = "underline";
+          mb.title = ms.title;
+          mb.setAttribute("data-mode", ms.pref);
+          mb.addEventListener("click", (e) => {
+            stop(e);
+            setPref("bar.mode", ms.pref);
+            render();
+          });
+          modesWrap.appendChild(mb);
         }
-        const info = slotInfo(s);
-        const dot = doc.createElement("button");
-        dot.type = "button";
-        dot.className =
-          `${NS}-dot` +
-          (mode === "bg" ? ` ${NS}-bgmode` : mode === "underline" ? ` ${NS}-umode` : "");
-        if (mode === "bg") {
-          dot.style.background = bgColor(info.hex);
-          dot.style.borderColor = info.hex;
-        } else if (mode === "underline") {
-          dot.style.textDecorationColor = info.hex;
-          dot.style.borderBottom = `2.5px solid ${info.hex}`;
-          dot.textContent = showDigits ? s : "A";
-        } else {
-          dot.style.background = info.hex;
-        }
-        if (mode !== "underline" && showDigits && s !== "soft") {
-          dot.textContent = s;
-          dot.style.color = luminance(info.hex) > 0.45 ? "#1b1b1b" : "#ffffff";
-        }
-        const sc = shortcutFor(mode, s);
-        const modeTag = mode === "bg" ? " [Highlight]" : mode === "underline" ? " [Underline]" : "";
-        dot.title = `${info.name}${modeTag} — ${info.label}${sc ? `  (${sc})` : ""}`;
-        dot.setAttribute("aria-label", dot.title);
-        dot.addEventListener("click", (e) => {
-          stop(e);
-          runAction(editor, { kind: mode, slot: s });
-          scheduleUpdate();
-        });
-        bar.appendChild(dot);
+        bar.appendChild(modesWrap);
+        hasLeftContent = true;
       }
 
-      const sep2 = doc.createElement("span");
-      sep2.className = `${NS}-sep`;
-      bar.appendChild(sep2);
+      if (mode) {
+        const visNum = visibleNumericSlots();
+        const showSoft = mode === "text" && isSlotEnabled("soft");
+        const slots = showSoft ? [...visNum, "soft"] : visNum;
+        for (const s of slots) {
+          if (s === "soft" && visNum.length > 0) {
+            const sep = doc.createElement("span");
+            sep.className = `${NS}-sep`;
+            bar.appendChild(sep);
+          }
+          const info = slotInfo(s);
+          const dot = doc.createElement("button");
+          dot.type = "button";
+          dot.className =
+            `${NS}-dot` +
+            (mode === "bg" ? ` ${NS}-bgmode` : mode === "underline" ? ` ${NS}-umode` : "");
+          if (mode === "bg") {
+            dot.style.background = bgColor(info.hex);
+            dot.style.borderColor = info.hex;
+          } else if (mode === "underline") {
+            dot.style.textDecorationColor = info.hex;
+            dot.style.borderBottom = `2.5px solid ${info.hex}`;
+            dot.textContent = showDigits ? s : "A";
+          } else {
+            dot.style.background = info.hex;
+          }
+          if (mode !== "underline" && showDigits && s !== "soft") {
+            dot.textContent = s;
+            dot.style.color = luminance(info.hex) > 0.45 ? "#1b1b1b" : "#ffffff";
+          }
+          const sc = shortcutFor(mode, s);
+          const modeTag = mode === "bg" ? " [Highlight]" : mode === "underline" ? " [Underline]" : "";
+          dot.title = `${info.name}${modeTag} — ${info.label}${sc ? `  (${sc})` : ""}`;
+          dot.setAttribute("aria-label", dot.title);
+          dot.setAttribute("data-slot", String(s));
+          dot.addEventListener("click", (e) => {
+            stop(e);
+            runAction(editor, { kind: mode, slot: s });
+            scheduleUpdate();
+          });
+          bar.appendChild(dot);
+          hasLeftContent = true;
+        }
+      }
+
+      const showFmt = getPref("bar.showFormatMenu") !== false;
+      const showClr = getPref("bar.showClearButton") !== false;
+      const showPron = getPref("bar.showPronounce") !== false;
+      const hasTools = showFmt || showClr || showPron;
+
+      if (hasTools && hasLeftContent) {
+        const sep2 = doc.createElement("span");
+        sep2.className = `${NS}-sep`;
+        bar.appendChild(sep2);
+      }
 
       // Aa Text Formatting dropdown button
-      if (getPref("bar.showFormatMenu")) {
+      if (showFmt) {
         const aaBtn = doc.createElement("button");
         aaBtn.type = "button";
         aaBtn.className = `${NS}-tool ${NS}-aa-btn`;
@@ -1198,20 +1239,22 @@
       }
 
       // Clear color / highlight / underline
-      const clear = doc.createElement("button");
-      clear.type = "button";
-      clear.className = `${NS}-tool ${NS}-clear-btn`;
-      clear.textContent = "🧹";
-      clear.title = "Clear text color, highlight & colored underline  (Alt+0)";
-      clear.addEventListener("click", (e) => {
-        stop(e);
-        runAction(editor, { clear: "all" });
-        scheduleUpdate();
-      });
-      bar.appendChild(clear);
+      if (showClr) {
+        const clear = doc.createElement("button");
+        clear.type = "button";
+        clear.className = `${NS}-tool ${NS}-clear-btn`;
+        clear.textContent = "🧹";
+        clear.title = "Clear text color, highlight & colored underline  (Alt+0)";
+        clear.addEventListener("click", (e) => {
+          stop(e);
+          runAction(editor, { clear: "all" });
+          scheduleUpdate();
+        });
+        bar.appendChild(clear);
+      }
 
       // Studio Audio Pronunciation button
-      if (getPref("bar.showPronounce")) {
+      if (showPron) {
         const pron = doc.createElement("button");
         pron.type = "button";
         pron.className = `${NS}-tool ${NS}-pron-btn`;
@@ -1224,6 +1267,8 @@
         });
         bar.appendChild(pron);
       }
+
+      return bar.childNodes.length > 0;
     };
 
     let mouseDown = false;
@@ -1247,8 +1292,11 @@
         if (sel.toString().trim().length < minChars) return hide();
 
         if (!rendered) {
-          render();
+          const hasAny = render();
           rendered = true;
+          if (!hasAny) return hide();
+        } else if (!bar.childNodes.length) {
+          return hide();
         }
         const range = sel.getRangeAt(0);
         const rects = range.getClientRects();
@@ -2102,19 +2150,22 @@
     const selText = !isDead(win) ? cleanPronounceWord(win.getSelection()?.toString() || "") : "";
 
     if (editable) {
+      const visNum = visibleNumericSlots();
+      const showSoft = isSlotEnabled("soft");
       const kinds = [
         ["text", "🎨 Taxonomy Text Color"],
         ["bg", "🖍️ Taxonomy Background"],
         ["underline", "🖊️ Taxonomy Underline"],
       ];
       for (const [kind, menuLabel] of kinds) {
+        const slots = kind === "text" && showSoft ? [...visNum, "soft"] : visNum;
+        if (!slots.length) continue;
         const menu = doc.createXULElement("menu");
         menu.setAttribute("label", menuLabel);
         const mp = doc.createXULElement("menupopup");
-        const slots = kind === "text" ? [...NUMERIC_SLOTS, "soft"] : NUMERIC_SLOTS;
         for (const s of slots) {
           const info = slotInfo(s);
-          if (s === "soft") mp.appendChild(doc.createXULElement("menuseparator"));
+          if (s === "soft" && visNum.length > 0) mp.appendChild(doc.createXULElement("menuseparator"));
           mp.appendChild(
             item(
               `${info.name} — ${info.label}`,
@@ -2209,7 +2260,7 @@
     const slots = {};
     for (const s of [...NUMERIC_SLOTS, "soft"]) {
       const info = slotInfo(s);
-      slots[s] = { hex: info.hex, name: info.name, label: info.label };
+      slots[s] = { hex: info.hex, name: info.name, label: info.label, enabled: info.enabled };
     }
     return {
       version: 1,
@@ -2245,6 +2296,7 @@
           if (inc.hex) setPref(`color.${s}.hex`, validHex(inc.hex, cur.hex));
           if (typeof inc.name === "string" && inc.name.trim()) setPref(`color.${s}.name`, inc.name.trim());
           if (typeof inc.label === "string") setPref(`color.${s}.label`, inc.label.trim());
+          if (typeof inc.enabled === "boolean") setPref(`color.${s}.enabled`, inc.enabled);
         }
       }
     }
@@ -3233,10 +3285,16 @@
       "obsidian.toolbarButton",
       "obsidian.toolbarButtonLabel",
       "bar.showDigits",
+      "bar.showModeText",
+      "bar.showModeHighlight",
+      "bar.showModeUnderline",
       "bar.showFormatMenu",
+      "bar.showClearButton",
       "bar.showPronounce",
     ];
-    for (const s of [...NUMERIC_SLOTS, "soft"]) keys.push(`color.${s}.hex`, `color.${s}.name`, `color.${s}.label`);
+    for (const s of [...NUMERIC_SLOTS, "soft"]) {
+      keys.push(`color.${s}.enabled`, `color.${s}.hex`, `color.${s}.name`, `color.${s}.label`);
+    }
     for (const k of keys) prefObservers.push(Zotero.Prefs.registerObserver(PREF + k, refreshAll, true));
   }
 

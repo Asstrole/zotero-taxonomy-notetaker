@@ -273,7 +273,7 @@ window.TaxonomyNotetakerPrefs = {
 
   resetPalette() {
     for (const s of this.SLOTS) {
-      for (const f of ["hex", "name", "label"]) {
+      for (const f of ["enabled", "hex", "name", "label"]) {
         Zotero.Prefs.clear(`${this.PREF}color.${s}.${f}`, true);
       }
     }

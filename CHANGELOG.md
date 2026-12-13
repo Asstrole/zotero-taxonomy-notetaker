@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 — 2026-12-13
+
+- **Per-Color Include/Exclude Checkmarks (`Show` Column for `1..9` + Soft Gray):** Added a `Show` checkbox next to every color row (`color.{1..9,soft}.enabled`) in Settings. Unchecked colors are omitted from the floating selection palette and note editor right-click submenus for a compact truncated palette, while preserving full recognition in **Extract Taxonomy Digest**, **PDF Annotation Summaries**, and **Batch Update Library Notes**. Palette JSON export/import now preserves `enabled` flags (100% backwards-compatible with v1 JSON).
+- **Per-Option Floating Palette Checkmarks (`[A]`, `[🖍]`, `[U̲]`, `Aa`, `🧹`, `🔊`):** Added individual checkboxes for every floating bar mode and tool (`bar.showModeText`, `bar.showModeHighlight`, `bar.showModeUnderline`, `bar.showFormatMenu`, `bar.showClearButton`, `bar.showPronounce`). Leaving only 1 mode checked automatically switches the floating bar to that sole active mode and hides the segmented mode-toggle pill; disabling optional tools cleanly hides redundant separators (`tnt-sep`) so there are never trailing or double divider lines.
+
 ## 1.3.0 — 2026-12-13
 
 - **PDF Annotations → Colored Visual Summary Notes (Item Tree, Reader Menu & Toolbar):** Added `📊 Build Taxonomy Summary Note from PDF Annotations` (and `📋 Copy PDF Taxonomy Summary as Markdown`) to the library item right-click menu (`zotero-itemmenu`), PDF Reader annotation context menu, and PDF Reader toolbar (`📊`). Reads all highlights, colored underlines, and notes from selected PDFs (or parent items' PDFs), matches annotation colors dynamically against your live named taxonomy slots (`<= 72` RGB distance, with automatic fallback category boxes for custom unmapped colors), preserves annotation comments as structured sub-bullets, and includes clickable `zotero://open-pdf/...?page=P&annotation=KEY` page back-links that companion ZotFlow converts to live Obsidian links.

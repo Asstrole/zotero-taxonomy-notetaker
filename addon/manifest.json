@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Taxonomy Note-Taker",
-  "version": "1.3.0",
-  "description": "Keyboard-first semantic text colors, highlights, and colored underlines for Zotero notes (Alt+1..9, Alt+R repeat, floating palette with Aa menu & audio pronunciation), note fonts, PDF annotation & note colored visual summary boxes, palette JSON sync, batch styling, and Obsidian bridge.",
+  "version": "1.4.0",
+  "description": "Keyboard-first semantic text colors, highlights & underlines (Alt+1..9), customizable truncated floating palette (per-color & per-option toggles), Aa menu, audio pronunciation, note fonts, colored visual summary boxes, palette JSON sync, and Obsidian bridge.",
   "homepage_url": "https://github.com/Asstrole/zotero-taxonomy-notetaker",
   "author": "Asstrole",
   "icons": {
