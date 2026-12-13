@@ -220,6 +220,7 @@
   let origRegister = null;
   let patchedRegister = null;
   let alive = false;
+  let lastAppliedAction = null;
   let readerHandler = null;
   let prefPaneID = null;
 
@@ -398,6 +399,27 @@
   }
 
   function runAction(editor, action) {
+    if (!action) return;
+    const doc = editor?._iframeWindow?.document;
+    if (action.cycleMode) {
+      const order = ["text", "background", "underline"];
+      const cur = order.indexOf(getPref("bar.mode"));
+      const next = order[(cur + 1) % order.length];
+      setPref("bar.mode", next);
+      refreshAll();
+      if (doc && !isDead(doc)) {
+        const lbl = next === "background" ? "🖍 Highlight" : next === "underline" ? "U Colored Underline" : "A Text Color";
+        showInlineNotice(doc, `Palette mode: ${lbl}`, 1400);
+      }
+      return;
+    }
+    if (action.repeat) {
+      if (!lastAppliedAction) {
+        if (doc && !isDead(doc)) showInlineNotice(doc, "Apply a taxonomy color first, then press Alt+R to repeat.", 2000);
+        return;
+      }
+      action = lastAppliedAction;
+    }
     if (action.clear === "all") {
       applyMark(editor, "text", null);
       applyMark(editor, "bg", null);
@@ -411,7 +433,9 @@
     } else {
       const { hex } = slotInfo(action.slot);
       const val = action.kind === "bg" ? bgColor(hex) : hex;
-      applyMark(editor, action.kind, val);
+      if (applyMark(editor, action.kind, val)) {
+        lastAppliedAction = { kind: action.kind, slot: action.slot };
+      }
     }
   }
 
@@ -1552,6 +1576,8 @@
   // ── keyboard shortcuts ─────────────────────────────────────────────────────
   function shortcutAction(e) {
     if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+    if (!e.shiftKey && e.code === "KeyR") return { repeat: true };
+    if (!e.shiftKey && e.code === "KeyM") return { cycleMode: true };
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || "");
     if (!m) return null;
     const d = m[1];
@@ -2086,6 +2112,19 @@
       add(item(`🔊 Pronounce "${preview}"`, "", null, () => pronounceText(selText, null, win)));
     }
 
+    // Extract Taxonomy Digest submenu (available with or without selection)
+    const digestMenu = doc.createXULElement("menu");
+    digestMenu.setAttribute("label", "📊 Extract Taxonomy Digest");
+    const dmp = doc.createXULElement("menupopup");
+    dmp.appendChild(
+      item("📋 Copy Digest as Markdown (Grouped by Color)", "", null, () => copyDigestFromEditor(editor))
+    );
+    dmp.appendChild(
+      item("📝 Create Summary Note (Grouped by Color)", "", null, () => createDigestNoteFromEditor(editor))
+    );
+    digestMenu.appendChild(dmp);
+    add(digestMenu);
+
     if (getPref("obsidian.toolbarButton") || !editable) {
       add(item("Open in Obsidian", "", obsidianIconDataURI(), () => openNoteInObsidian(editor)));
     }
@@ -2107,6 +2146,268 @@
     };
     popup.addEventListener("popupshowing", handler);
     popupListeners.push([popup, handler]);
+  }
+
+  // ── Palette JSON Export / Import (100% compatible with Obsidian companion) ─
+  function exportPaletteJSON() {
+    const slots = {};
+    for (const s of [...NUMERIC_SLOTS, "soft"]) {
+      const info = slotInfo(s);
+      slots[s] = { hex: info.hex, name: info.name, label: info.label };
+    }
+    return {
+      version: 1,
+      prose: {
+        enabled: !!getPref("prose.enabled"),
+        color: validHex(getPref("prose.color"), "#B0B4BC"),
+        boldColor: String(getPref("prose.boldColor") || "").trim(),
+      },
+      backgroundAlpha: String(getPref("background.alpha") || "80").trim(),
+      underlineThickness: String(getPref("underline.thickness") || "2px").trim(),
+      slots,
+    };
+  }
+
+  function importPaletteJSON(obj) {
+    if (!obj || typeof obj !== "object") throw new Error("Expected a JSON object");
+    if (obj.prose && typeof obj.prose === "object") {
+      if (typeof obj.prose.enabled === "boolean") setPref("prose.enabled", obj.prose.enabled);
+      if (obj.prose.color) setPref("prose.color", validHex(obj.prose.color, validHex(getPref("prose.color"), "#B0B4BC")));
+      if (typeof obj.prose.boldColor === "string") setPref("prose.boldColor", obj.prose.boldColor.trim());
+    }
+    if (typeof obj.backgroundAlpha === "string" && /^[0-9a-f]{2}$/i.test(obj.backgroundAlpha.trim())) {
+      setPref("background.alpha", obj.backgroundAlpha.trim().toLowerCase());
+    }
+    if (typeof obj.underlineThickness === "string" && obj.underlineThickness.trim()) {
+      setPref("underline.thickness", obj.underlineThickness.trim());
+    }
+    if (obj.slots && typeof obj.slots === "object") {
+      for (const s of [...NUMERIC_SLOTS, "soft"]) {
+        const inc = obj.slots[s];
+        if (inc && typeof inc === "object") {
+          const cur = slotInfo(s);
+          if (inc.hex) setPref(`color.${s}.hex`, validHex(inc.hex, cur.hex));
+          if (typeof inc.name === "string" && inc.name.trim()) setPref(`color.${s}.name`, inc.name.trim());
+          if (typeof inc.label === "string") setPref(`color.${s}.label`, inc.label.trim());
+        }
+      }
+    }
+    refreshAll();
+    return exportPaletteJSON();
+  }
+
+  // ── Taxonomy Digest Extractor (Grouped by Semantic Color Category) ─────────
+  const SLOT_EMOJI = {
+    1: "🟡",
+    2: "🟠",
+    3: "🔴",
+    4: "🟢",
+    5: "🔵",
+    6: "🟣",
+    7: "🌸",
+    8: "⚫",
+    9: "⚪",
+    soft: "🩶",
+  };
+
+  function rgbDistance(hexA, hexB) {
+    const a = hexToRgbTuple(hexA);
+    const b = hexToRgbTuple(hexB);
+    if (!a || !b) return 999;
+    const dr = a[0] - b[0];
+    const dg = a[1] - b[1];
+    const db = a[2] - b[2];
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  function matchHexToSlotKey(hex) {
+    const norm = normalizeColorToHex(hex);
+    if (!norm) return null;
+    const keys = [...NUMERIC_SLOTS, "soft"];
+    for (const k of keys) {
+      if (slotInfo(k).hex === norm) return k;
+    }
+    let best = null;
+    let bestDist = 72;
+    for (const k of keys) {
+      const d = rgbDistance(norm, slotInfo(k).hex);
+      if (d < bestDist) {
+        bestDist = d;
+        best = k;
+      }
+    }
+    return best;
+  }
+
+  function escapeHTMLText(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function extractTaxonomyDigest(html, noteTitle = "") {
+    const hostWin = Zotero.getMainWindow();
+    const domParser = hostWin ? new hostWin.DOMParser() : null;
+    const items = [];
+    if (!domParser || !html) return { items, groups: [], markdown: "", html: "" };
+
+    const doc = domParser.parseFromString(`<div>${html}</div>`, "text/html");
+    const root = doc.body.firstElementChild || doc.body;
+    const seen = new Set();
+
+    const record = (rawColor, kind, text) => {
+      const cleanText = String(text || "").replace(/\s+/g, " ").trim();
+      const hex = normalizeColorToHex(rawColor);
+      if (!cleanText || !hex) return;
+      const slotKey = matchHexToSlotKey(hex);
+      const info = slotKey ? slotInfo(slotKey) : null;
+      const groupId = slotKey || `other:${hex}`;
+      const dedup = `${groupId}|${kind}|${cleanText}`;
+      if (seen.has(dedup)) return;
+      seen.add(dedup);
+      items.push({
+        groupId,
+        slotKey: slotKey || "",
+        kind,
+        text: cleanText,
+        hex: info ? info.hex : hex,
+        emoji: slotKey ? SLOT_EMOJI[slotKey] || "🎨" : "🎨",
+        name: info ? info.name : hex,
+        label: info ? info.label : "Custom Color",
+      });
+    };
+
+    for (const el of root.querySelectorAll("span, font, u")) {
+      const tag = el.tagName.toLowerCase();
+      const text = el.textContent || "";
+      if (tag === "font" && el.getAttribute("color")) {
+        record(el.getAttribute("color"), "text", text);
+      } else if (tag === "u") {
+        const uCol = el.style?.textDecorationColor || "";
+        if (uCol) record(uCol, "underline", text);
+      } else if (tag === "span") {
+        if (el.style?.color) record(el.style.color, "text", text);
+        if (el.style?.backgroundColor) record(el.style.backgroundColor, "highlight", text);
+      }
+    }
+
+    const orderKeys = [...NUMERIC_SLOTS, "soft"];
+    const map = new Map();
+    for (const it of items) {
+      if (!map.has(it.groupId)) {
+        map.set(it.groupId, {
+          groupId: it.groupId,
+          emoji: it.emoji,
+          name: it.name,
+          label: it.label,
+          hex: it.hex,
+          items: [],
+        });
+      }
+      map.get(it.groupId).items.push(it);
+    }
+    const groups = [...map.values()].sort((a, b) => {
+      const ia = orderKeys.indexOf(a.groupId);
+      const ib = orderKeys.indexOf(b.groupId);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    const mdLines = [];
+    if (noteTitle) mdLines.push(`## 📊 Taxonomy Digest — ${noteTitle}`, "");
+    const htmlParts = [];
+    htmlParts.push(`<h1>📊 Taxonomy Digest${noteTitle ? ` — ${escapeHTMLText(noteTitle)}` : ""}</h1>`);
+
+    for (const g of groups) {
+      const head = `${g.emoji} ${g.name}${g.label ? ` — ${g.label}` : ""} (${g.items.length})`;
+      mdLines.push(`### ${head}`);
+      htmlParts.push(`<h2><span style="color: ${g.hex}">${escapeHTMLText(head)}</span></h2><ul>`);
+      for (const it of g.items) {
+        const suffix = it.kind === "highlight" ? " *(highlight)*" : it.kind === "underline" ? " *(underline)*" : "";
+        mdLines.push(`- ${it.text}${suffix}`);
+        const htmlSuffix = it.kind === "highlight" ? " <em>(highlight)</em>" : it.kind === "underline" ? " <em>(underline)</em>" : "";
+        htmlParts.push(`<li>${escapeHTMLText(it.text)}${htmlSuffix}</li>`);
+      }
+      mdLines.push("");
+      htmlParts.push("</ul>");
+    }
+
+    return {
+      items,
+      groups,
+      markdown: mdLines.join("\n").trimEnd(),
+      html: `<div data-schema-version="9">${htmlParts.join("")}</div>`,
+    };
+  }
+
+  async function copyDigestFromEditor(editor) {
+    const doc = editor?._iframeWindow?.document;
+    try {
+      await flushEditor(editor);
+      const item = editor?._item;
+      const html = item?.getNote ? item.getNote() : "";
+      const title = item?.getNoteTitle ? item.getNoteTitle() : "";
+      const digest = extractTaxonomyDigest(html, title);
+      if (!digest.items.length) {
+        if (doc && !isDead(doc)) showInlineNotice(doc, "No color-coded passages found in this note yet.", 2600);
+        return digest;
+      }
+      Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(digest.markdown);
+      if (doc && !isDead(doc)) {
+        showInlineNotice(
+          doc,
+          `Copied ${digest.items.length} coded passage(s) across ${digest.groups.length} categor${digest.groups.length === 1 ? "y" : "ies"}.`,
+          2800
+        );
+      }
+      return digest;
+    } catch (e) {
+      logError(e);
+      if (doc && !isDead(doc)) showInlineNotice(doc, `Digest error: ${e.message || e}`, 3500);
+      return null;
+    }
+  }
+
+  async function createDigestNoteFromEditor(editor) {
+    const doc = editor?._iframeWindow?.document;
+    try {
+      await flushEditor(editor);
+      const src = editor?._item;
+      if (!src) return null;
+      const html = src.getNote ? src.getNote() : "";
+      const title = src.getNoteTitle ? src.getNoteTitle() : "Note";
+      const digest = extractTaxonomyDigest(html, title);
+      if (!digest.items.length) {
+        if (doc && !isDead(doc)) showInlineNotice(doc, "No color-coded passages found in this note yet.", 2600);
+        return null;
+      }
+      const note = new Zotero.Item("note");
+      note.libraryID = src.libraryID;
+      if (src.parentID) {
+        note.parentID = src.parentID;
+      } else if (src.getCollections) {
+        const colls = src.getCollections();
+        if (colls && colls.length) note.setCollections(colls);
+      }
+      note.setNote(digest.html);
+      await note.saveTx();
+      if (doc && !isDead(doc)) {
+        showInlineNotice(
+          doc,
+          `Created summary note with ${digest.items.length} passage(s) across ${digest.groups.length} categor${digest.groups.length === 1 ? "y" : "ies"}.`,
+          3200
+        );
+      }
+      return note;
+    } catch (e) {
+      logError(e);
+      if (doc && !isDead(doc)) showInlineNotice(doc, `Could not create summary note: ${e.message || e}`, 4000);
+      return null;
+    }
   }
 
   // ── Batch Update Library Notes (Preview & Apply for Colors & Fonts) ────────
@@ -2513,6 +2814,11 @@
       setPerNoteFont,
       clearAllPerNoteFonts,
       pronounceText,
+      exportPaletteJSON,
+      importPaletteJSON,
+      extractTaxonomyDigest,
+      copyDigestFromEditor,
+      createDigestNoteFromEditor,
       batchPreviewNotes,
       batchApplyNotes,
       applyToActiveEditor(kind, slot) {

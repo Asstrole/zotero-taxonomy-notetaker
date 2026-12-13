@@ -52,7 +52,7 @@
 
   <groupbox>
     <label><html:h2>Taxonomy palette (Text Color, Highlight &amp; Colored Underline)</html:h2></label>
-    <html:div class="tnt-hint">Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+0</html:code> clears color, highlight &amp; colored underline; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
+    <html:div class="tnt-hint">Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+R</html:code> repeats your last color/highlight/underline; <html:code>Alt+M</html:code> cycles palette mode; <html:code>Alt+0</html:code> clears all three; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
     <html:table>
       <html:thead>
         <html:tr><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
@@ -135,8 +135,13 @@
       <html:input type="text" class="tnt-hex" placeholder="80" preference="extensions.taxonomy-notetaker.background.alpha"/>
       <label value="Underline thickness:"/>
       <html:input type="text" class="tnt-hex" style="width: 4.5em" placeholder="2px" preference="extensions.taxonomy-notetaker.underline.thickness"/>
+    </html:div>
+    <html:div class="tnt-row">
+      <button id="tnt-export-palette" label="Copy Palette JSON (Sync with Obsidian)"/>
+      <button id="tnt-import-palette" label="Import Palette JSON…"/>
       <button id="tnt-reset-palette" label="Reset palette to defaults"/>
     </html:div>
+    <html:div id="tnt-palette-status" class="tnt-status" style="display: none;"></html:div>
   </groupbox>
 
   <groupbox>

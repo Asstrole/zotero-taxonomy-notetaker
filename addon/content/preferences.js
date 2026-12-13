@@ -1,5 +1,5 @@
 /* Taxonomy Note-Taker — Settings pane script (runs in the pane's sandbox; window is the Settings window) */
-/* global Zotero, Services, window, document */
+/* global Zotero, Services, Components, window, document */
 "use strict";
 
 window.TaxonomyNotetakerPrefs = {
@@ -16,6 +16,16 @@ window.TaxonomyNotetakerPrefs = {
       if (reset && !reset._tntBound) {
         reset._tntBound = true;
         reset.addEventListener("command", () => this.resetPalette());
+      }
+      const expBtn = document.getElementById("tnt-export-palette");
+      if (expBtn && !expBtn._tntBound) {
+        expBtn._tntBound = true;
+        expBtn.addEventListener("command", () => this.exportPalette());
+      }
+      const impBtn = document.getElementById("tnt-import-palette");
+      if (impBtn && !impBtn._tntBound) {
+        impBtn._tntBound = true;
+        impBtn.addEventListener("command", () => this.importPalette());
       }
       const clearPerNote = document.getElementById("tnt-clear-per-note-fonts");
       if (clearPerNote && !clearPerNote._tntBound) {
@@ -216,6 +226,51 @@ window.TaxonomyNotetakerPrefs = {
     label.setAttribute("value", text);
   },
 
+  setPaletteStatus(msg) {
+    const el = document.getElementById("tnt-palette-status");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = "block";
+  },
+
+  exportPalette() {
+    try {
+      const api = Zotero.TaxonomyNotetaker?.api;
+      if (!api?.exportPaletteJSON) return;
+      const json = JSON.stringify(api.exportPaletteJSON(), null, 2);
+      Components.classes["@mozilla.org/widget/clipboardhelper;1"]
+        .getService(Components.interfaces.nsIClipboardHelper)
+        .copyString(json);
+      this.setPaletteStatus("Copied Taxonomy Palette JSON to clipboard — paste it into Obsidian Taxonomy Note-Taker → Import JSON…");
+    } catch (e) {
+      Zotero.logError(e);
+      this.setPaletteStatus(`Export failed: ${e.message || e}`);
+    }
+  },
+
+  importPalette() {
+    try {
+      const api = Zotero.TaxonomyNotetaker?.api;
+      if (!api?.importPaletteJSON) return;
+      const input = { value: "" };
+      const ok = Services.prompt.prompt(
+        window,
+        "Import Taxonomy Palette JSON",
+        "Paste a Taxonomy Note-Taker palette JSON exported from Obsidian or Zotero:",
+        input,
+        null,
+        {}
+      );
+      if (!ok || !input.value.trim()) return;
+      const parsed = JSON.parse(input.value.trim());
+      api.importPaletteJSON(parsed);
+      this.setPaletteStatus("Imported Taxonomy Palette JSON. Re-open Settings if color inputs do not refresh immediately.");
+    } catch (e) {
+      Zotero.logError(e);
+      this.setPaletteStatus(`Import failed (invalid JSON): ${e.message || e}`);
+    }
+  },
+
   resetPalette() {
     for (const s of this.SLOTS) {
       for (const f of ["hex", "name", "label"]) {
@@ -224,5 +279,6 @@ window.TaxonomyNotetakerPrefs = {
     }
     Zotero.Prefs.clear(`${this.PREF}background.alpha`, true);
     Zotero.Prefs.clear(`${this.PREF}underline.thickness`, true);
+    this.setPaletteStatus("Palette reset to defaults.");
   },
 };

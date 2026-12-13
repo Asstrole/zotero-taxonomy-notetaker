@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-13
+
+- **Extract Taxonomy Digest (Right-Click Submenu):** Added `📊 Extract Taxonomy Digest` to the note editor context menu with two 1-click actions: **Copy Digest as Markdown (Grouped by Color)** and **Create Summary Note (Grouped by Color)** — automatically scans text colors, background highlights, and colored underlines, groups passages under their named semantic meanings, and creates a styled sibling/child summary note or Markdown clipboard output.
+- **Bidirectional Palette JSON Sync (`Copy Palette JSON` & `Import Palette JSON…`):** Added 1-click palette export & import in Settings using the exact same JSON schema as companion **Taxonomy Note-Taker for Obsidian (`1.1.0+`)**, keeping custom colors and meanings effortlessly in sync across Zotero and Obsidian.
+- **Repeat Last Style (`Alt+R`) & Cycle Palette Mode (`Alt+M`):** Press `Alt+R` to re-apply your most recently used text color, background highlight, or colored underline on new selections in one keystroke; press `Alt+M` to cycle the floating palette between `A` Text, `🖍` Highlight, and `U` Colored Underline.
+
 ## 1.1.1 — 2026-12-12
 
 - **Faster Data-Only Quick Sync Before Obsidian Handoff:** `quickSync()` now passes `fileLibraries: []` and `fullTextLibraries: []` to `Zotero.Sync.Runner.sync`, syncing note/annotation metadata to Zotero Cloud without blocking on slow PDF attachment or full-text sync.
