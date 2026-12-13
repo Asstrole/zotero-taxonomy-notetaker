@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-12
+
+- **Faster Data-Only Quick Sync Before Obsidian Handoff:** `quickSync()` now passes `fileLibraries: []` and `fullTextLibraries: []` to `Zotero.Sync.Runner.sync`, syncing note/annotation metadata to Zotero Cloud without blocking on slow PDF attachment or full-text sync.
+- **Version-Aware `obsidian://zotflow` Deep Links:** Appends `&v=<itemVersion>` (or `&sync=1` for newly created items) to `obsidian://zotflow` links so companion Obsidian bridge (`ZotLit + ZotFlow Bridge 2.9.2+`) automatically pulls missing or updated notes into ZotFlow's cache before opening (backwards-compatible with vanilla ZotFlow, which ignores extra query parameters).
+
 ## 1.1.0 — 2026-12-12
 
 - **Colored Underlining (`U` mode):** Uses Zotero 7's native ProseMirror `underline` color mark (`<u style="text-decoration-color: …">`) from a new 3-way segmented mode switcher (`A` Text · `🖍` Highlight · `U` Underline) in the floating bar and a new `🖊️ Taxonomy Underline` right-click submenu. `Alt+0` / `🧹` clears text color, highlight, and colored underline together.

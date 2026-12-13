@@ -3,9 +3,9 @@
     "zotero-taxonomy-notetaker@asstrole": {
       "updates": [
         {
-          "version": "1.1.0",
-          "update_link": "https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/download/v1.1.0/zotero-taxonomy-notetaker.xpi",
-          "update_hash": "sha512:efc49d458f65f5854d51d178147d2dd9b6bf552d2704847ca1447adfdf551f89d0a566a70d1e6d7a6d50ef7de5aa6d688031ca992469221366effb2778b76614",
+          "version": "1.1.1",
+          "update_link": "https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/download/v1.1.1/zotero-taxonomy-notetaker.xpi",
+          "update_hash": "sha512:13aaee6a844c2b027877d44569d6f88ab31efd20366cf040cd5ea65bce8cb349690081eb764440b5641ef23358448258dda24251bc7622749d05acf7601f75a2",
           "applications": {
             "zotero": {
               "strict_min_version": "6.999",

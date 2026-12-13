@@ -1724,7 +1724,12 @@
         return;
       }
       await Promise.race([
-        Zotero.Sync.Runner.sync({ libraries: [libraryID], background: true }),
+        Zotero.Sync.Runner.sync({
+          libraries: [libraryID],
+          fileLibraries: [],
+          fullTextLibraries: [],
+          background: true,
+        }),
         Zotero.Promise.delay(timeout),
       ]);
     } catch (e) {
@@ -1772,7 +1777,11 @@
         showInlineNotice(doc, vault ? `Opening in Obsidian (${vault})…` : "Opening in Obsidian…", 1800);
       }
       await quickSync(item.libraryID);
-      launch(obsidianURL("zotflow", { type: "open-item-note", libraryID: lib, key: item.key }, vault), win);
+      const fresh = Zotero.Items.get(item.id) || item;
+      const params = { type: "open-item-note", libraryID: lib, key: item.key };
+      if (fresh.version > 0) params.v = String(fresh.version);
+      else params.sync = "1";
+      launch(obsidianURL("zotflow", params, vault), win);
     } catch (e) {
       logError(e);
       if (doc && !isDead(doc)) showInlineNotice(doc, `Could not open Obsidian: ${e.message || e}`, 5000);
@@ -1813,14 +1822,28 @@
       const parent = att.parentItem || null;
       const urls = [];
 
+      if (mode === "both" || mode === "region") {
+        if (!lib) return missingLibraryIDMessage(win);
+      }
+      const needZotFlowSync =
+        mode === "both" ||
+        mode === "region" ||
+        (mode === "note" && (getPref("reader.noteTarget") === "zotflow" || !getCitekey(parent)));
+      if (needZotFlowSync) await quickSync(att.libraryID);
+      const freshAtt = Zotero.Items.get(att.id) || att;
+      const freshParent = parent ? Zotero.Items.get(parent.id) || parent : null;
+
       if (mode === "both" || mode === "note") {
         let noteURL = null;
-        const citekey = getCitekey(parent);
+        const citekey = getCitekey(freshParent);
         if (getPref("reader.noteTarget") !== "zotflow" && citekey) {
           const file = String(getPref("reader.notePathTemplate") || "@{citekey}").replace(/\{citekey\}/g, citekey);
           noteURL = obsidianURL("open", { file }, vault);
-        } else if (parent && lib) {
-          noteURL = obsidianURL("zotflow", { type: "open-note", libraryID: lib, key: parent.key }, vault);
+        } else if (freshParent && lib) {
+          const pParams = { type: "open-note", libraryID: lib, key: freshParent.key };
+          if (freshParent.version > 0) pParams.v = String(freshParent.version);
+          else pParams.sync = "1";
+          noteURL = obsidianURL("zotflow", pParams, vault);
         }
         if (noteURL) urls.push(noteURL);
         else if (mode === "note") {
@@ -1829,12 +1852,13 @@
         }
       }
       if (mode === "both" || mode === "region") {
-        if (!lib) return missingLibraryIDMessage(win);
         const navigation = annotationKey ? JSON.stringify({ annotationID: annotationKey }) : undefined;
-        urls.push(obsidianURL("zotflow", { type: "open-attachment", libraryID: lib, key: att.key, navigation }, vault));
+        const aParams = { type: "open-attachment", libraryID: lib, key: freshAtt.key, navigation };
+        if (freshAtt.version > 0) aParams.v = String(freshAtt.version);
+        else aParams.sync = "1";
+        urls.push(obsidianURL("zotflow", aParams, vault));
       }
       if (!urls.length) return;
-      await quickSync(att.libraryID);
       const delay = Math.max(0, parseInt(getPref("reader.secondLaunchDelayMs"), 10) || 900);
       for (let i = 0; i < urls.length; i++) {
         if (i) await Zotero.Promise.delay(delay);
