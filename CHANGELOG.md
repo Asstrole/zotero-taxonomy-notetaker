@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 — 2026-12-14
+
+- **Shareable Taxonomy Codebook Export (`.md` File, Clipboard & Zotero Note):** Added **`📄 Export Codebook (.md / Note)…`** in Settings offering three 1-click outputs: save a reloadable `.md` Codebook file to disk, copy the Markdown Codebook to clipboard, or save a standalone Zotero Note tagged `#taxonomy-codebook`. Every codebook includes a human-readable color legend table paired with a machine-readable `tnt-palette-v1` payload.
+- **Universal Shared Taxonomy Import (`.md` / Saved Zotero Note / Methodology Pack / Legend Table / JSON) with Confirmation Preview:** Upgraded **`📂 Import Shared Taxonomy (.md / Pack / JSON)…`** in Settings to load from a `.md`/`.json` file on disk, a saved Zotero Note (`#taxonomy-codebook`, `#methodology-pack`, or `#triage-report`), or pasted text (supporting Codebooks, Full Research Methodology Packs from `Taxonomy PDF Triage v1.6.0+`, plain Markdown legend tables, and raw JSON), showing a full slot-by-slot preview for confirmation before overwriting your active palette.
+
 ## 1.4.0 — 2026-12-13
 
 - **Per-Color Include/Exclude Checkmarks (`Show` Column for `1..9` + Soft Gray):** Added a `Show` checkbox next to every color row (`color.{1..9,soft}.enabled`) in Settings. Unchecked colors are omitted from the floating selection palette and note editor right-click submenus for a compact truncated palette, while preserving full recognition in **Extract Taxonomy Digest**, **PDF Annotation Summaries**, and **Batch Update Library Notes**. Palette JSON export/import now preserves `enabled` flags (100% backwards-compatible with v1 JSON).

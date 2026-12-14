@@ -2304,6 +2304,267 @@
     return exportPaletteJSON();
   }
 
+  function decodeBasicHtmlEntities(s) {
+    return String(s || "")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">");
+  }
+
+  function escHtmlCodebook(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function exportTaxonomyCodebookMD(title = "Semantic Highlighting Taxonomy Codebook") {
+    const payload = exportPaletteJSON();
+    const dateISO = new Date().toISOString().slice(0, 10);
+    const escCell = (s) => String(s || "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+    const lines = [
+      "---",
+      "tpt_schema: tnt-palette-v1",
+      `exported: ${dateISO}`,
+      "---",
+      `# 🎨 ${title}`,
+      "",
+      "> Share this codebook with colleagues or import it directly into **Taxonomy Note-Taker** or **Taxonomy PDF Triage** (Zotero & Obsidian).",
+      "",
+      "| Slot | Shortcut | Swatch | Color | Name | Semantic Meaning | Shown |",
+      "|---|---|---|---|---|---|---|",
+    ];
+    for (const s of [...NUMERIC_SLOTS, "soft"]) {
+      const info = slotInfo(s);
+      const sc = s === "soft" ? "Alt+Shift+8" : `Alt+${s}`;
+      const emoji = SLOT_EMOJI[s] || "🎨";
+      lines.push(
+        `| ${s} | \`${sc}\` | <span style="color: ${info.hex}">${emoji} **${escCell(info.name)}**</span> | \`${info.hex}\` | ${escCell(info.name)} | ${escCell(info.label)} | ${info.enabled ? "Yes" : "Hidden"} |`
+      );
+    }
+    lines.push(
+      "",
+      "<details>",
+      "<summary>📦 Machine-Readable Taxonomy Palette (tnt-palette-v1 — click to inspect)</summary>",
+      "",
+      "```json tnt-palette-v1",
+      JSON.stringify(payload, null, 2),
+      "```",
+      "",
+      "</details>",
+      ""
+    );
+    return lines.join("\n");
+  }
+
+  function exportTaxonomyCodebookHTML(title = "Semantic Highlighting Taxonomy Codebook") {
+    const payload = exportPaletteJSON();
+    const dateISO = new Date().toISOString().slice(0, 10);
+    const rows = [...NUMERIC_SLOTS, "soft"].map((s) => {
+      const info = slotInfo(s);
+      const sc = s === "soft" ? "Alt+Shift+8" : `Alt+${s}`;
+      const emoji = SLOT_EMOJI[s] || "🎨";
+      return `<tr><td><code>${escHtmlCodebook(s)}</code></td><td><code>${escHtmlCodebook(sc)}</code></td><td><span style="color: ${info.hex}; font-weight: 700;">${emoji} ${escHtmlCodebook(info.name)}</span></td><td><code>${info.hex}</code></td><td>${escHtmlCodebook(info.label)}</td><td>${info.enabled ? "Yes" : "Hidden"}</td></tr>`;
+    });
+    return [
+      `<div data-schema-version="9">`,
+      `<h1>🎨 ${escHtmlCodebook(title)}</h1>`,
+      `<p><em>Exported ${escHtmlCodebook(dateISO)} · Importable in Taxonomy Note-Taker &amp; Taxonomy PDF Triage (Zotero &amp; Obsidian)</em></p>`,
+      `<table><thead><tr><th>Slot</th><th>Shortcut</th><th>Category</th><th>Hex</th><th>Semantic Meaning</th><th>Shown</th></tr></thead><tbody>${rows.join("")}</tbody></table>`,
+      `<p><strong>Reloadable Machine-Readable Payload (tnt-palette-v1):</strong></p>`,
+      `<pre><code>${escHtmlCodebook(JSON.stringify(payload, null, 2))}</code></pre>`,
+      `</div>`,
+    ].join("\n");
+  }
+
+  function parseSharedTaxonomyInput(rawText) {
+    const raw = String(rawText || "").trim();
+    if (!raw) throw new Error("Input is empty.");
+
+    const tryParseJson = (txt) => {
+      try {
+        return JSON.parse(String(txt || "").trim());
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const finalize = (obj, sourceKind) => {
+      if (!obj || typeof obj !== "object") return null;
+      const palObj = obj.palette && typeof obj.palette === "object" && obj.palette.slots ? obj.palette : obj;
+      if (!palObj || typeof palObj.slots !== "object") return null;
+      const previewLines = [];
+      let slotCount = 0;
+      for (const k of [...NUMERIC_SLOTS, "soft"]) {
+        const s = palObj.slots[k];
+        if (s && typeof s === "object") {
+          slotCount++;
+          const hex = validHex(s.hex, "#FFD400");
+          const shown = s.enabled === false ? " [hidden]" : "";
+          previewLines.push(`Slot ${k}: ${hex} · ${s.name || "(unnamed)"} — ${s.label || "(no meaning)"}${shown}`);
+        }
+      }
+      if (!slotCount) return null;
+      return { sourceKind, payload: palObj, slotCount, previewLines };
+    };
+
+    if (raw.startsWith("{")) {
+      const direct = finalize(tryParseJson(raw), "json");
+      if (direct) return direct;
+    }
+
+    const fenceRe = /```(?:json)?\s*([a-z0-9_-]*)\s*\r?\n([\s\S]*?)```/gi;
+    let fm;
+    while ((fm = fenceRe.exec(raw)) !== null) {
+      const tag = String(fm[1] || "").toLowerCase();
+      const parsed = tryParseJson(fm[2]);
+      if (!parsed) continue;
+      const res = finalize(parsed, tag === "tpt-methodology-pack-v1" ? "methodology-pack" : "codebook-md");
+      if (res) return res;
+    }
+
+    const htmlCodeRe = /<code[^>]*>([\s\S]*?)<\/code>/gi;
+    let hm;
+    while ((hm = htmlCodeRe.exec(raw)) !== null) {
+      const inner = decodeBasicHtmlEntities(hm[1].replace(/<[^>]+>/g, ""));
+      if (!inner.includes("{")) continue;
+      const parsed = tryParseJson(inner);
+      if (!parsed) continue;
+      const res = finalize(parsed, parsed.palette ? "methodology-pack-html" : "codebook-html");
+      if (res) return res;
+    }
+
+    const slots = {};
+    const lines = raw.split(/\r?\n/);
+    let autoIdx = 1;
+    for (const line of lines) {
+      if (!/^\s*\|/.test(line) || /^\s*\|\s*[-:]+/.test(line)) continue;
+      const cells = line
+        .replace(/^\s*\|/, "")
+        .replace(/\|\s*$/, "")
+        .split("|")
+        .map((c) => c.trim());
+      if (cells.length < 3) continue;
+      const hexMatch = line.match(/#[0-9a-f]{6}/i);
+      if (!hexMatch) continue;
+      const hex = hexMatch[0].toUpperCase();
+      const joinedFirst = cells.slice(0, 2).join(" ");
+      let slotKey = "";
+      if (/alt\+shift\+8|\bsoft\b/i.test(joinedFirst)) slotKey = "soft";
+      else {
+        const mNum = /(?:^|\bAlt\+)([1-9])\b/i.exec(cells[0]) || /(?:^|\bAlt\+)([1-9])\b/i.exec(cells[1]);
+        if (mNum) slotKey = mNum[1];
+      }
+      if (!slotKey) {
+        if (autoIdx <= 9) slotKey = String(autoIdx++);
+        else continue;
+      }
+      const cleanCell = (c) =>
+        String(c || "")
+          .replace(/<[^>]+>/g, "")
+          .replace(/[*`]/g, "")
+          .replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\s]+/u, "")
+          .trim();
+      let name = "";
+      let label = "";
+      let enabled = true;
+      if (cells.length >= 6) {
+        name = cleanCell(cells[4]) || cleanCell(cells[2]);
+        label = cleanCell(cells[5]);
+        if (cells[6] && /hidden|no|false/i.test(cells[6])) enabled = false;
+      } else if (cells.length >= 4) {
+        name = cleanCell(cells[1]);
+        label = cleanCell(cells[3]);
+      } else {
+        name = cleanCell(cells[1]);
+        label = cleanCell(cells[2]);
+      }
+      slots[slotKey] = {
+        hex,
+        name: name || (slotKey === "soft" ? "Default Soft Gray" : `Slot ${slotKey}`),
+        label,
+        enabled,
+      };
+    }
+    const tableRes = finalize({ version: 1, slots }, "markdown-table");
+    if (tableRes) return tableRes;
+
+    throw new Error("Could not find a valid Taxonomy Palette JSON, Codebook Markdown, Methodology Pack, or Legend Table.");
+  }
+
+  function importSharedTaxonomyText(rawText) {
+    const parsed = parseSharedTaxonomyInput(rawText);
+    importPaletteJSON(parsed.payload);
+    return parsed;
+  }
+
+  async function saveTaxonomyCodebookNote(title = "Semantic Highlighting Taxonomy Codebook", libraryID = null) {
+    const note = new Zotero.Item("note");
+    note.libraryID = libraryID || Zotero.Libraries.userLibraryID;
+    note.setNote(exportTaxonomyCodebookHTML(title));
+    note.addTag("#taxonomy-codebook");
+    note.addTag("#taxonomy-notetaker");
+    await note.saveTx();
+    return { noteID: note.id, noteKey: note.key };
+  }
+
+  async function listSavedCodebookNotes(libraryID = null) {
+    const libID = libraryID || Zotero.Libraries.userLibraryID;
+    const out = [];
+    const seen = new Set();
+    for (const tag of ["#taxonomy-codebook", "#methodology-pack", "#triage-report"]) {
+      try {
+        const s = new Zotero.Search();
+        s.libraryID = libID;
+        s.addCondition("itemType", "is", "note");
+        s.addCondition("tag", "is", tag);
+        const ids = await s.search();
+        for (const id of ids.slice(0, 30)) {
+          const item = await Zotero.Items.getAsync(id);
+          if (!item || seen.has(item.key)) continue;
+          seen.add(item.key);
+          const first = String(item.getNote() || "")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 80);
+          out.push({ key: item.key, id: item.id, tag, label: `[${tag}] ${first || item.key}`, html: item.getNote() || "" });
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  async function saveTextFileViaPicker(win, defaultName, content, { title = "Save Taxonomy Codebook (.md)" } = {}) {
+    const w = win || Zotero.getMainWindow();
+    const fp = Components.classes["@mozilla.org/filepicker;1"].createInstance(Components.interfaces.nsIFilePicker);
+    fp.init(w.browsingContext || w, title, fp.modeSave);
+    fp.defaultString = String(defaultName || "Taxonomy Codebook.md").replace(/[\\/:*?"<>|]+/g, "_");
+    fp.appendFilter("Markdown Files (*.md)", "*.md");
+    fp.appendFilters(fp.filterAll);
+    const rv = await new Promise((resolve) => fp.open(resolve));
+    if (rv !== fp.returnOK && rv !== fp.returnReplace) return null;
+    if (!fp.file || !fp.file.path) return null;
+    await IOUtils.writeUTF8(fp.file.path, String(content || ""));
+    return fp.file.path;
+  }
+
+  async function loadTextFileViaPicker(win, { title = "Import Shared Taxonomy Codebook, Methodology Pack, or JSON" } = {}) {
+    const w = win || Zotero.getMainWindow();
+    const fp = Components.classes["@mozilla.org/filepicker;1"].createInstance(Components.interfaces.nsIFilePicker);
+    fp.init(w.browsingContext || w, title, fp.modeOpen);
+    fp.appendFilter("Markdown & JSON (*.md; *.json; *.txt)", "*.md; *.json; *.txt");
+    fp.appendFilters(fp.filterAll);
+    const rv = await new Promise((resolve) => fp.open(resolve));
+    if (rv !== fp.returnOK) return null;
+    if (!fp.file || !fp.file.path) return null;
+    const text = await IOUtils.readUTF8(fp.file.path);
+    return { path: fp.file.path, text };
+  }
+
   // ── Taxonomy Digest Extractor (Grouped by Semantic Color Category) ─────────
   const SLOT_EMOJI = {
     1: "🟡",
@@ -3313,6 +3574,14 @@
       pronounceText,
       exportPaletteJSON,
       importPaletteJSON,
+      exportTaxonomyCodebookMD,
+      exportTaxonomyCodebookHTML,
+      parseSharedTaxonomyInput,
+      importSharedTaxonomyText,
+      saveTaxonomyCodebookNote,
+      listSavedCodebookNotes,
+      saveTextFileViaPicker,
+      loadTextFileViaPicker,
       formatTaxonomySummary,
       extractTaxonomyDigest,
       resolvePDFAttachmentsFromItems,

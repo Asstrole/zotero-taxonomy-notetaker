@@ -17,6 +17,11 @@ window.TaxonomyNotetakerPrefs = {
         reset._tntBound = true;
         reset.addEventListener("command", () => this.resetPalette());
       }
+      const cbBtn = document.getElementById("tnt-export-codebook");
+      if (cbBtn && !cbBtn._tntBound) {
+        cbBtn._tntBound = true;
+        cbBtn.addEventListener("command", () => this.exportCodebook());
+      }
       const expBtn = document.getElementById("tnt-export-palette");
       if (expBtn && !expBtn._tntBound) {
         expBtn._tntBound = true;
@@ -233,6 +238,42 @@ window.TaxonomyNotetakerPrefs = {
     el.style.display = "block";
   },
 
+  async exportCodebook() {
+    try {
+      const api = Zotero.TaxonomyNotetaker?.api;
+      if (!api?.exportTaxonomyCodebookMD) return;
+      const picked = { value: 0 };
+      const ok = Services.prompt.select(
+        window,
+        "Export Shareable Taxonomy Codebook",
+        "Choose how to export your Taxonomy Codebook (human-readable table + reloadable tnt-palette-v1 block):",
+        [
+          "📄 Save Codebook (.md) File to Disk…",
+          "📋 Copy Codebook Markdown to Clipboard",
+          "📝 Save as Standalone Zotero Note (#taxonomy-codebook)",
+        ],
+        picked
+      );
+      if (!ok) return;
+      const md = api.exportTaxonomyCodebookMD();
+      if (picked.value === 0) {
+        const path = await api.saveTextFileViaPicker(window, "Taxonomy Codebook.md", md);
+        if (path) this.setPaletteStatus(`Exported Taxonomy Codebook (.md) to ${path}`);
+      } else if (picked.value === 1) {
+        Components.classes["@mozilla.org/widget/clipboardhelper;1"]
+          .getService(Components.interfaces.nsIClipboardHelper)
+          .copyString(md);
+        this.setPaletteStatus("Copied Taxonomy Codebook Markdown to clipboard.");
+      } else {
+        const saved = await api.saveTaxonomyCodebookNote();
+        this.setPaletteStatus(`Saved Taxonomy Codebook as Zotero Note (${saved.noteKey}, tagged #taxonomy-codebook).`);
+      }
+    } catch (e) {
+      Zotero.logError(e);
+      this.setPaletteStatus(`Export Codebook failed: ${e.message || e}`);
+    }
+  },
+
   exportPalette() {
     try {
       const api = Zotero.TaxonomyNotetaker?.api;
@@ -241,33 +282,78 @@ window.TaxonomyNotetakerPrefs = {
       Components.classes["@mozilla.org/widget/clipboardhelper;1"]
         .getService(Components.interfaces.nsIClipboardHelper)
         .copyString(json);
-      this.setPaletteStatus("Copied Taxonomy Palette JSON to clipboard — paste it into Obsidian Taxonomy Note-Taker → Import JSON…");
+      this.setPaletteStatus("Copied Taxonomy Palette JSON to clipboard — paste it into Obsidian Taxonomy Note-Taker → Import…");
     } catch (e) {
       Zotero.logError(e);
       this.setPaletteStatus(`Export failed: ${e.message || e}`);
     }
   },
 
-  importPalette() {
+  async importPalette() {
     try {
       const api = Zotero.TaxonomyNotetaker?.api;
-      if (!api?.importPaletteJSON) return;
-      const input = { value: "" };
-      const ok = Services.prompt.prompt(
+      if (!api?.parseSharedTaxonomyInput || !api?.importPaletteJSON) return;
+      const picked = { value: 0 };
+      const ok = Services.prompt.select(
         window,
-        "Import Taxonomy Palette JSON",
-        "Paste a Taxonomy Note-Taker palette JSON exported from Obsidian or Zotero:",
-        input,
-        null,
-        {}
+        "Import Shared Taxonomy (.md / Note / Pack / JSON)",
+        "Choose import source (accepts Taxonomy Codebook .md, Full Methodology Pack, Batch Triage Report, Legend Table, or Palette JSON):",
+        [
+          "📄 Load .md or .json File from Disk…",
+          "📝 Load Saved Zotero Note (#taxonomy-codebook / #triage-report / #methodology-pack)…",
+          "📋 Paste Markdown or JSON Text…",
+        ],
+        picked
       );
-      if (!ok || !input.value.trim()) return;
-      const parsed = JSON.parse(input.value.trim());
-      api.importPaletteJSON(parsed);
-      this.setPaletteStatus("Imported Taxonomy Palette JSON. Re-open Settings if color inputs do not refresh immediately.");
+      if (!ok) return;
+
+      let rawText = "";
+      if (picked.value === 0) {
+        const fileRes = await api.loadTextFileViaPicker(window);
+        if (!fileRes) return;
+        rawText = fileRes.text;
+      } else if (picked.value === 1) {
+        const notes = await api.listSavedCodebookNotes();
+        if (!notes.length) {
+          this.setPaletteStatus("No saved Zotero notes tagged #taxonomy-codebook, #methodology-pack, or #triage-report found.");
+          return;
+        }
+        const nPick = { value: 0 };
+        const nOk = Services.prompt.select(
+          window,
+          "Load Saved Taxonomy Note",
+          "Choose a saved Zotero Note to import palette slots from:",
+          notes.map((n) => n.label),
+          nPick
+        );
+        if (!nOk || !notes[nPick.value]) return;
+        rawText = notes[nPick.value].html;
+      } else {
+        const input = { value: "" };
+        const pOk = Services.prompt.prompt(
+          window,
+          "Import Shared Taxonomy (.md / Pack / JSON)",
+          "Paste Taxonomy Codebook Markdown, Full Methodology Pack, Legend Table, or Palette JSON:",
+          input,
+          null,
+          {}
+        );
+        if (!pOk || !input.value.trim()) return;
+        rawText = input.value.trim();
+      }
+
+      const parsed = api.parseSharedTaxonomyInput(rawText);
+      const confirmed = Services.prompt.confirm(
+        window,
+        "Confirm Shared Taxonomy Import",
+        `Parsed ${parsed.slotCount} color slot(s) from ${parsed.sourceKind}:\n\n${parsed.previewLines.join("\n")}\n\nOverwrite your active palette slots with these definitions?`
+      );
+      if (!confirmed) return;
+      api.importPaletteJSON(parsed.payload);
+      this.setPaletteStatus(`Imported ${parsed.slotCount} taxonomy color slot(s) from ${parsed.sourceKind}. Re-open Settings if color inputs do not refresh immediately.`);
     } catch (e) {
       Zotero.logError(e);
-      this.setPaletteStatus(`Import failed (invalid JSON): ${e.message || e}`);
+      this.setPaletteStatus(`Import failed: ${e.message || e}`);
     }
   },
 
