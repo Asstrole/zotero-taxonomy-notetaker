@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 — 2026-12-15
+
+- **Frosted-Glass Below-Selection AI Semantic Highlighting ("Zing!") Strip + Live Style Sample Preview Card (Passive Bridge to `Taxonomy PDF Triage v1.8.0+`, Zero Hard Dependency):**
+  - Selecting a sentence or paragraph (`≥ 60` chars, configurable) inside Zotero 7's Note Editor cleanly surfaces a frosted-glass **AI Zing Strip** *below* the selection with a high-contrast deep-cobalt **`✨ Zing`** button — leaving your above-selection manual palette completely uncluttered!
+  - **Auto-Displayed Live Style Sample Preview Card:** Automatically displays a frosted-glass miniature sample sentence rendered in your live custom Zotero palette colors whenever the Zing strip opens or you cycle **Style** (`✨ Layered` / `🖍️ Highlight` / `🎨 Text` / `🖊️ Underline`), **Layered Mode** (`== Same-Color` / `⇄ Cross-Code`), or **Density** (`Sparse` / `Balanced` / `Thorough`), auto-fading after ~7s (pausing on hover over either bar or sample card) with an on-demand **`👁`** toggle button.
+  - **100% Native Atomic ProseMirror Execution:** Walks ProseMirror text nodes iteratively (protecting code blocks, math, citations, links, and existing manual highlights) and applies all verified AI spans in **one single atomic ProseMirror transaction** — giving instant native **`Ctrl+Z`** undo, native Zotero Cloud & ZotFlow sync, plus an emerald Result Toast (`✅ N spans (1.2s)`) with 1-click **`↩ Undo`**, **`Try Sparse`**, and **`⇄ Cross-Code / == Same-Color`** refinement buttons!
+  - Added right-click **`✨ AI Zing Selection`** inside the Note Editor context menu and a dedicated **`AI Semantic Highlighting ("Zing" Bar)`** settings section showing live companion connection status.
+- **Smart Layered Digest Parsing:** `extractTaxonomyDigest()` now deduplicates same-color layered highlight + inner underline anchors cleanly while preserving cross-category dual-coded underlines under both semantic categories and surfacing embedded `[AI]` hover rationales.
+
 ## 1.5.0 — 2026-12-14
 
 - **Shareable Taxonomy Codebook Export (`.md` File, Clipboard & Zotero Note):** Added **`📄 Export Codebook (.md / Note)…`** in Settings offering three 1-click outputs: save a reloadable `.md` Codebook file to disk, copy the Markdown Codebook to clipboard, or save a standalone Zotero Note tagged `#taxonomy-codebook`. Every codebook includes a human-readable color legend table paired with a machine-readable `tnt-palette-v1` payload.

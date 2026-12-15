@@ -186,6 +186,50 @@
   </groupbox>
 
   <groupbox>
+    <label><html:h2>AI Semantic Highlighting ("Zing" Bar)</html:h2></label>
+    <html:div id="tnt-ai-bridge-status" class="tnt-hint">Optional companion feature: install Taxonomy PDF Triage (≥ 1.8.0) to unlock 1-click below-selection AI semantic highlighting using your configured Gemini, Claude, OpenAI, or local Ollama model.</html:div>
+    <html:div class="tnt-row">
+      <label value="Below-selection AI Zing bar:"/>
+      <menulist preference="extensions.taxonomy-notetaker.ai.barMode" native="true">
+        <menupopup>
+          <menuitem value="full" label="Full Zing bar below selection (Recommended — 1 click)"/>
+          <menuitem value="pill" label="Compact ✨ AI Zing pill (expands on click or hover)"/>
+          <menuitem value="off" label="Off (right-click menu only)"/>
+        </menupopup>
+      </menulist>
+      <label value="Min chars:"/>
+      <html:input type="number" min="15" max="500" style="width: 4.5em" preference="extensions.taxonomy-notetaker.ai.minChars"/>
+    </html:div>
+    <html:div class="tnt-row">
+      <label value="Default style:"/>
+      <menulist preference="extensions.taxonomy-notetaker.ai.style" native="true">
+        <menupopup>
+          <menuitem value="layered" label="✨ Layered (Highlight + Anchor Underline)"/>
+          <menuitem value="highlight" label="🖍️ Highlights Only"/>
+          <menuitem value="text" label="🎨 Semantic Text Color"/>
+          <menuitem value="underline" label="🖊️ Subtle Underlines"/>
+        </menupopup>
+      </menulist>
+      <label value="Layered mode:"/>
+      <menulist preference="extensions.taxonomy-notetaker.ai.layeredMode" native="true">
+        <menupopup>
+          <menuitem value="same-color" label="Same-Color Emphasis"/>
+          <menuitem value="cross-code" label="Cross-Category Dual-Coding"/>
+        </menupopup>
+      </menulist>
+      <label value="Density:"/>
+      <menulist preference="extensions.taxonomy-notetaker.ai.density" native="true">
+        <menupopup>
+          <menuitem value="sparse" label="Sparse (~15–25%)"/>
+          <menuitem value="balanced" label="Balanced (~30–45%)"/>
+          <menuitem value="thorough" label="Thorough (~50–65%)"/>
+        </menupopup>
+      </menulist>
+    </html:div>
+    <checkbox label="Auto-show live style sample card below Zing bar (auto-fades after 7s; pauses on hover)" preference="extensions.taxonomy-notetaker.ai.showStylePreview" native="true"/>
+  </groupbox>
+
+  <groupbox>
     <label><html:h2>Obsidian bridge</html:h2></label>
     <html:div class="tnt-row">
       <label value="Obsidian vault name:"/>

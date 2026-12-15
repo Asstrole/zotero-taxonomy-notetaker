@@ -9,6 +9,7 @@ window.TaxonomyNotetakerPrefs = {
   init() {
     try {
       this.showDetectedLibraryID();
+      this.showAiBridgeStatus();
       this.initFontSelector();
       this.initBatchTools();
 
@@ -229,6 +230,18 @@ window.TaxonomyNotetakerPrefs = {
       text = "Not detected";
     }
     label.setAttribute("value", text);
+  },
+
+  showAiBridgeStatus() {
+    const el = document.getElementById("tnt-ai-bridge-status");
+    if (!el) return;
+    try {
+      const bridge = Zotero.TaxonomyNotetaker?.api?.getTriageBridge?.();
+      const st = bridge?.getNoteCodingStatus?.();
+      if (st) {
+        el.textContent = `✅ Connected to Taxonomy PDF Triage v${st.version || "1.8.0"} (${st.provider} · ${st.model}). Selecting a paragraph in any Zotero note surfaces a frosted-glass AI Zing strip below the text without crowding your manual palette.`;
+      }
+    } catch (_) {}
   },
 
   setPaletteStatus(msg) {

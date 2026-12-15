@@ -82,6 +82,18 @@ pref("extensions.taxonomy-notetaker.bar.showPronounce", true);
 pref("extensions.taxonomy-notetaker.pronunciation.accent", "us");
 pref("extensions.taxonomy-notetaker.contextMenu.enabled", true);
 
+// ── Below-selection AI Semantic Highlighting ("Zing" Bar — unlocks passively with Taxonomy PDF Triage >= 1.8.0) ──
+// "full" | "pill" | "off"
+pref("extensions.taxonomy-notetaker.ai.barMode", "full");
+pref("extensions.taxonomy-notetaker.ai.minChars", 60);
+// "layered" | "highlight" | "text" | "underline"
+pref("extensions.taxonomy-notetaker.ai.style", "layered");
+// "same-color" | "cross-code"
+pref("extensions.taxonomy-notetaker.ai.layeredMode", "same-color");
+// "sparse" | "balanced" | "thorough"
+pref("extensions.taxonomy-notetaker.ai.density", "balanced");
+pref("extensions.taxonomy-notetaker.ai.showStylePreview", true);
+
 // ── Obsidian bridge ────────────────────────────────────────────────────────
 pref("extensions.taxonomy-notetaker.obsidian.vault", "");
 pref("extensions.taxonomy-notetaker.obsidian.vaultPrompted", false);

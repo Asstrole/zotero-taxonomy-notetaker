@@ -25,6 +25,8 @@
   const STYLE_ID = `${NS}-style`;
   const GFONT_ID = `${NS}-gfont`;
   const BAR_ID = `${NS}-bar`;
+  const AI_BAR_ID = `${NS}-ai-bar`;
+  const AI_PREVIEW_ID = `${NS}-ai-preview-card`;
   const FMT_POP_ID = `${NS}-fmt-popover`;
   const FONT_BTN_ID = `${NS}-font-btn`;
   const FONT_POP_ID = `${NS}-font-popover`;
@@ -361,6 +363,221 @@
 
   function canEdit(editor) {
     return !!editor && !editor._readOnly && !!getCore(editor);
+  }
+
+  // ── Passive Bridge to Taxonomy PDF Triage v1.8.0+ ("Zing!" AI Semantic Highlighting) ──
+  function getTriageBridge() {
+    try {
+      const api = Zotero.TaxonomyTriage?.api;
+      if (api && typeof api.autoHighlightNoteText === "function") return api;
+    } catch (_) {}
+    return null;
+  }
+
+  function buildActiveTaxonomyForAI() {
+    return {
+      slots: visibleNumericSlots().map((num) => {
+        const info = slotInfo(num);
+        return { num: String(num), hex: info.hex, name: info.name, label: info.label, enabled: true };
+      }),
+    };
+  }
+
+  /**
+   * Iteratively collects plain text + exact ProseMirror position mapping for [selFrom, selTo],
+   * skipping code blocks, math, citations, links, and existing colored/highlighted/underlined spans
+   * with zero cross-compartment callbacks (Gecko Xray safe).
+   */
+  function collectProseMirrorSelectionText(state, selFrom, selTo) {
+    const SKIP_NODES = new Set(["codeBlock", "math", "math_inline", "math_display", "citation", "image"]);
+    const SKIP_MARKS = new Set(["code", "link", "textColor", "backgroundColor", "underline"]);
+    const BLOCK_NODES = new Set(["paragraph", "heading", "blockquote", "listItem", "tableCell", "tableHeader"]);
+    const segments = [];
+    let plain = "";
+    let lastBlockPos = -1;
+
+    function walk(node, pos, currentBlockPos) {
+      if (!node) return;
+      const nodeSize = Number(node.nodeSize || 0);
+      if (pos + nodeSize <= selFrom || pos >= selTo) return;
+      const typeName = String(node.type?.name || "");
+      if (SKIP_NODES.has(typeName)) return;
+
+      if (node.isText) {
+        const marks = node.marks || [];
+        for (let m = 0; m < marks.length; m++) {
+          if (SKIP_MARKS.has(String(marks[m]?.type?.name || ""))) return;
+        }
+        const t = String(node.text || "");
+        const clipStart = Math.max(0, selFrom - pos);
+        const clipEnd = Math.min(t.length, selTo - pos);
+        if (clipEnd <= clipStart) return;
+        if (lastBlockPos >= 0 && currentBlockPos !== lastBlockPos && plain.length > 0 && !plain.endsWith("\n")) {
+          plain += "\n\n";
+        }
+        const slice = t.slice(clipStart, clipEnd);
+        const start = plain.length;
+        plain += slice;
+        segments.push({ pmFrom: pos + clipStart, pmTo: pos + clipEnd, start, end: plain.length });
+        lastBlockPos = currentBlockPos;
+        return;
+      }
+
+      const nextBlock = BLOCK_NODES.has(typeName) ? pos : currentBlockPos;
+      let childPos = pos + 1;
+      const count = Number(node.childCount || 0);
+      for (let i = 0; i < count; i++) {
+        const ch = node.child(i);
+        walk(ch, childPos, nextBlock);
+        childPos += Number(ch?.nodeSize || 0);
+      }
+    }
+
+    const docNode = state?.doc;
+    if (!docNode) return { plain: "", segments: [] };
+    let offset = 0;
+    const rootCount = Number(docNode.childCount || 0);
+    for (let i = 0; i < rootCount; i++) {
+      const ch = docNode.child(i);
+      walk(ch, offset, -1);
+      offset += Number(ch?.nodeSize || 0);
+    }
+    return { plain, segments };
+  }
+
+  /**
+   * Applies verbatim AI matches to the active ProseMirror note editor in ONE atomic transaction
+   * (native Ctrl+Z undo + exact range tracking for 1-click Result Toast Undo).
+   */
+  function applyProseMirrorZingMatches(editor, plain, segments, matches, { style = "layered", layeredMode = "same-color" } = {}) {
+    if (!canEdit(editor) || !Array.isArray(matches) || !matches.length) {
+      return { appliedCount: 0, appliedRanges: [] };
+    }
+    const core = getCore(editor);
+    const win = editor._iframeWindow;
+    const view = core?.view;
+    const state = view?.state;
+    if (!view || !state || isDead(win)) return { appliedCount: 0, appliedRanges: [] };
+
+    const marks = state.schema?.marks || {};
+    let tr = state.tr;
+    const appliedRanges = [];
+    let appliedCount = 0;
+
+    const addRangeMark = (charStart, charEnd, markName, colorVal) => {
+      const mType = marks[markName];
+      if (!mType || charEnd <= charStart) return false;
+      let touched = false;
+      for (const seg of segments) {
+        if (seg.end <= charStart || seg.start >= charEnd) continue;
+        const pmFrom = seg.pmFrom + Math.max(0, charStart - seg.start);
+        const pmTo = seg.pmFrom + Math.min(seg.end - seg.start, charEnd - seg.start);
+        if (pmTo <= pmFrom) continue;
+        tr = tr.addMark(pmFrom, pmTo, mType.create(Cu.cloneInto({ color: colorVal }, win)));
+        appliedRanges.push({ pmFrom, pmTo, markName });
+        touched = true;
+      }
+      return touched;
+    };
+
+    for (const sp of matches) {
+      const sKey = String(sp.slot || "1");
+      const info = slotInfo(sKey);
+      const outerMark = style === "text" ? "textColor" : style === "underline" ? "underline" : "backgroundColor";
+      const outerColor = outerMark === "backgroundColor" ? bgColor(info.hex) : info.hex;
+      if (addRangeMark(sp.start, sp.end, outerMark, outerColor)) {
+        appliedCount++;
+        if (style === "layered") {
+          const nested = Array.isArray(sp.nestedAnchors) ? sp.nestedAnchors : [];
+          if (nested.length) {
+            for (const n of nested) {
+              const nInfo = slotInfo(String(n.slot || sKey));
+              const nSec = layeredMode === "cross-code" && n.secondarySlot ? slotInfo(String(n.secondarySlot)) : null;
+              const uHex = layeredMode === "cross-code" ? (nSec || nInfo).hex : info.hex;
+              addRangeMark(n.start, n.end, "underline", uHex);
+            }
+          } else if (sp.emphasis === "anchor") {
+            const sec = layeredMode === "cross-code" && sp.secondarySlot ? slotInfo(String(sp.secondarySlot)) : null;
+            addRangeMark(sp.start, sp.end, "underline", sec ? sec.hex : info.hex);
+          }
+        }
+      }
+    }
+
+    if (appliedRanges.length) {
+      view.dispatch(tr);
+      view.focus();
+    }
+    return { appliedCount, appliedRanges };
+  }
+
+  function undoProseMirrorZingRanges(editor, appliedRanges) {
+    if (!canEdit(editor) || !Array.isArray(appliedRanges) || !appliedRanges.length) return false;
+    try {
+      const core = getCore(editor);
+      const view = core?.view;
+      const state = view?.state;
+      if (!view || !state) return false;
+      const marks = state.schema?.marks || {};
+      const docSize = Number(state.doc?.content?.size || 0);
+      let tr = state.tr;
+      for (const r of appliedRanges) {
+        const mType = marks[r.markName];
+        if (!mType) continue;
+        const from = Math.max(0, Math.min(docSize, r.pmFrom));
+        const to = Math.max(from, Math.min(docSize, r.pmTo));
+        if (to > from) tr = tr.removeMark(from, to, mType);
+      }
+      view.dispatch(tr);
+      view.focus();
+      return true;
+    } catch (e) {
+      logError(e);
+      return false;
+    }
+  }
+
+  async function runAiZingOnEditor(editor, opts = {}) {
+    const bridge = getTriageBridge();
+    if (!bridge) throw new Error("Taxonomy PDF Triage (>= 1.8.0) is required for AI Zing.");
+    if (!canEdit(editor)) throw new Error("Note editor is not editable.");
+    const core = getCore(editor);
+    const state = core?.view?.state;
+    if (!state) throw new Error("Editor state unavailable.");
+    const selFrom = opts.selFrom != null ? opts.selFrom : state.selection.from;
+    const selTo = opts.selTo != null ? opts.selTo : state.selection.to;
+    if (selTo <= selFrom) return { appliedCount: 0, appliedRanges: [], elapsedMs: 0 };
+
+    const { plain, segments } = collectProseMirrorSelectionText(state, selFrom, selTo);
+    if (plain.trim().length < 10) return { appliedCount: 0, appliedRanges: [], elapsedMs: 0 };
+
+    const style = opts.style || String(getPref("ai.style") || "layered");
+    const layeredMode = opts.layeredMode || String(getPref("ai.layeredMode") || "same-color");
+    const density = opts.density || String(getPref("ai.density") || "balanced");
+
+    const res = await bridge.autoHighlightNoteText({
+      text: plain,
+      taxonomy: buildActiveTaxonomyForAI(),
+      style,
+      layeredMode,
+      density,
+      includeTooltips: false,
+      isWholeNote: false,
+      isCancelled: opts.isCancelled,
+      llmOverride: opts.llmOverride,
+    });
+    if (opts.isCancelled?.()) return { cancelled: true, appliedCount: 0, appliedRanges: [] };
+    const applied = applyProseMirrorZingMatches(editor, plain, segments, res.matches || [], { style, layeredMode });
+    return {
+      appliedCount: applied.appliedCount,
+      appliedRanges: applied.appliedRanges,
+      elapsedMs: res.elapsedMs || 0,
+      selFrom,
+      selTo,
+      style,
+      layeredMode,
+      density,
+    };
   }
 
   /**
@@ -897,6 +1114,89 @@
 }
 #${NOTICE_ID}.${NS}-visible { opacity: 1; }
 
+/* Below-selection Frosted-Glass AI Semantic Highlighting ("Zing") Strip & Live Style Sample Card */
+#${AI_BAR_ID} {
+  position: fixed; z-index: 2147482998; display: none; align-items: center; gap: 5px;
+  padding: 4px 7px; border-radius: 999px;
+  background: rgba(250, 251, 253, 0.96); border: 1px solid rgba(2, 132, 199, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2); backdrop-filter: blur(12px);
+  font: 600 12px/1.2 system-ui, -apple-system, sans-serif; color: #1f2430;
+  user-select: none;
+}
+#${AI_BAR_ID}.${NS}-visible { display: inline-flex; }
+#${AI_BAR_ID}.${NS}-ai-done {
+  background: rgba(16, 46, 38, 0.96); border-color: rgba(52, 211, 153, 0.65); color: #dcfce7;
+}
+#${AI_BAR_ID} button.${NS}-ai-zing {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px; height: 24px;
+  border-radius: 999px; border: 1px solid rgba(125, 211, 252, 0.72);
+  background: linear-gradient(135deg, #1d4ed8, #0284c7); color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); font: 700 12px/1 system-ui, sans-serif;
+  cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+}
+#${AI_BAR_ID} button.${NS}-ai-zing:hover {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #ffffff;
+}
+#${AI_BAR_ID} button.${NS}-ai-chip {
+  display: inline-flex; align-items: center; padding: 2px 8px; height: 23px; border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.16); background: rgba(255, 255, 255, 0.9); color: #1f2430;
+  font: 600 11.5px/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap;
+}
+#${AI_BAR_ID} button.${NS}-ai-chip:hover { border-color: rgba(2, 132, 199, 0.65); background: rgba(224, 242, 254, 0.85); }
+#${AI_BAR_ID} button.${NS}-ai-chip.${NS}-cross { border-color: rgba(153, 86, 190, 0.65); background: rgba(153, 86, 190, 0.14); }
+#${AI_BAR_ID} button.${NS}-ai-chip.${NS}-eye-open { border-color: rgba(2, 132, 199, 0.72); background: rgba(14, 165, 233, 0.18); }
+#${AI_BAR_ID} button.${NS}-ai-chip.${NS}-danger { border-color: rgba(220, 38, 38, 0.45); color: #dc2626; }
+#${AI_BAR_ID}.${NS}-ai-done button.${NS}-ai-chip {
+  background: rgba(255, 255, 255, 0.12); border-color: rgba(134, 239, 172, 0.5); color: #ecfdf5;
+}
+#${AI_BAR_ID}.${NS}-ai-done button.${NS}-ai-chip:hover { background: rgba(255, 255, 255, 0.22); }
+#${AI_BAR_ID} .${NS}-ai-status { font: 600 11.5px/1.2 system-ui, sans-serif; padding: 0 4px; white-space: nowrap; }
+#${AI_BAR_ID} .${NS}-ai-x, #${AI_PREVIEW_ID} .${NS}-ai-x {
+  border: none; background: transparent; color: inherit; font-size: 14px; cursor: pointer;
+  padding: 0 4px; height: 20px; opacity: 0.78;
+}
+#${AI_BAR_ID} .${NS}-ai-x:hover, #${AI_PREVIEW_ID} .${NS}-ai-x:hover { opacity: 1; }
+
+#${AI_PREVIEW_ID} {
+  position: fixed; z-index: 2147482997; display: none; flex-direction: column; gap: 5px;
+  width: 368px; max-width: calc(100vw - 16px); padding: 8px 11px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.97); color: #1e2330;
+  border: 1px solid rgba(2, 132, 199, 0.38); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px); font: 400 12.5px/1.5 system-ui, -apple-system, sans-serif;
+  user-select: none; opacity: 1; transform: translateY(0);
+  transition: opacity 0.35s ease, transform 0.25s ease;
+}
+#${AI_PREVIEW_ID}.${NS}-visible { display: flex; }
+#${AI_PREVIEW_ID}.${NS}-fading { opacity: 0; transform: translateY(-3px); pointer-events: none; }
+#${AI_PREVIEW_ID} .${NS}-prev-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#${AI_PREVIEW_ID} .${NS}-prev-kicker {
+  font: 700 9.5px/1.2 system-ui, sans-serif; letter-spacing: 0.07em; text-transform: uppercase; color: #0284c7;
+}
+#${AI_PREVIEW_ID} .${NS}-prev-body { font-size: 12.5px; line-height: 1.55; }
+#${AI_PREVIEW_ID} .${NS}-prev-foot { display: flex; flex-wrap: wrap; gap: 8px; font-size: 10px; opacity: 0.75; }
+#${AI_PREVIEW_ID} .${NS}-prev-key { display: inline-flex; align-items: center; gap: 4px; }
+#${AI_PREVIEW_ID} .${NS}-prev-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+#${AI_PREVIEW_ID} .${NS}-prev-hl { padding: 1px 3px; border-radius: 3px; }
+#${AI_PREVIEW_ID} .${NS}-prev-ul { padding-bottom: 1px; }
+
+@media (prefers-color-scheme: dark) {
+  #${AI_BAR_ID} {
+    background: rgba(24, 28, 36, 0.96); border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); color: #e8eef5;
+  }
+  #${AI_BAR_ID} button.${NS}-ai-chip {
+    background: rgba(15, 20, 28, 0.9); border-color: rgba(148, 163, 184, 0.26); color: #e2e8f0;
+  }
+  #${AI_BAR_ID} button.${NS}-ai-chip:hover { border-color: rgba(56, 189, 248, 0.65); background: rgba(30, 41, 59, 0.95); }
+  #${AI_BAR_ID} button.${NS}-ai-chip.${NS}-cross { border-color: rgba(192, 132, 252, 0.65); background: rgba(153, 86, 190, 0.22); }
+  #${AI_BAR_ID} button.${NS}-ai-chip.${NS}-danger { border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+  #${AI_PREVIEW_ID} {
+    background: rgba(17, 22, 31, 0.97); color: #e8eef5;
+    border-color: rgba(56, 189, 248, 0.42); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
+  }
+  #${AI_PREVIEW_ID} .${NS}-prev-kicker { color: #38bdf8; }
+}
+
 @media (prefers-color-scheme: dark) {
   #${BAR_ID} { background: rgba(30, 32, 38, 0.97); border-color: #484c58; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
   #${BAR_ID} .${NS}-modes { background: rgba(255, 255, 255, 0.07); }
@@ -977,6 +1277,15 @@
     fmtPop.setAttribute("role", "menu");
     fmtPop.setAttribute("aria-label", "Text formatting");
 
+    const aiBar = doc.createElement("div");
+    aiBar.id = AI_BAR_ID;
+    aiBar.setAttribute("role", "toolbar");
+    aiBar.setAttribute("aria-label", "AI Semantic Highlighting (Zing)");
+
+    const aiPreview = doc.createElement("div");
+    aiPreview.id = AI_PREVIEW_ID;
+    aiPreview.setAttribute("role", "status");
+
     const stop = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -985,6 +1294,10 @@
     bar.addEventListener("mouseup", (e) => e.stopPropagation(), true);
     fmtPop.addEventListener("mousedown", stop, true);
     fmtPop.addEventListener("mouseup", (e) => e.stopPropagation(), true);
+    aiBar.addEventListener("mousedown", stop, true);
+    aiBar.addEventListener("mouseup", (e) => e.stopPropagation(), true);
+    aiPreview.addEventListener("mousedown", stop, true);
+    aiPreview.addEventListener("mouseup", (e) => e.stopPropagation(), true);
 
     const hideFmt = () => {
       fmtPop.classList.remove(`${NS}-visible`);
@@ -1274,9 +1587,445 @@
     let mouseDown = false;
     let raf = 0;
     let rendered = false;
+    let aiBusy = false;
+    let aiExpanded = false;
+    let aiToastActive = false;
+    let aiToastTimer = 0;
+    let aiPreviewFadeTimer = 0;
+    let aiPreviewHideTimer = 0;
+    let lastAnchorRect = null;
+
+    const clearAiPreviewTimers = () => {
+      if (aiPreviewFadeTimer) { win.clearTimeout(aiPreviewFadeTimer); aiPreviewFadeTimer = 0; }
+      if (aiPreviewHideTimer) { win.clearTimeout(aiPreviewHideTimer); aiPreviewHideTimer = 0; }
+    };
+
+    const hideAiPreview = () => {
+      clearAiPreviewTimers();
+      aiPreview.classList.remove(`${NS}-visible`, `${NS}-fading`);
+      aiBar.querySelector(`.${NS}-ai-eye`)?.classList.remove(`${NS}-eye-open`);
+    };
+
+    const scheduleAiPreviewFade = (ms = 7000) => {
+      clearAiPreviewTimers();
+      if (!ms || ms <= 0 || !aiPreview.classList.contains(`${NS}-visible`)) return;
+      aiPreviewFadeTimer = win.setTimeout(() => {
+        if (isDead(win)) return;
+        aiPreview.classList.add(`${NS}-fading`);
+        aiPreviewHideTimer = win.setTimeout(() => {
+          if (!isDead(win)) hideAiPreview();
+        }, 360);
+      }, ms);
+    };
+
+    const pauseAiPreviewFade = () => {
+      clearAiPreviewTimers();
+      aiPreview.classList.remove(`${NS}-fading`);
+    };
+
+    aiPreview.addEventListener("mouseenter", pauseAiPreviewFade);
+    aiPreview.addEventListener("mouseleave", () => scheduleAiPreviewFade(3500));
+    aiBar.addEventListener("mouseenter", pauseAiPreviewFade);
+    aiBar.addEventListener("mouseleave", () => {
+      if (aiPreview.classList.contains(`${NS}-visible`)) scheduleAiPreviewFade(4000);
+    });
+
+    const hideAiBar = ({ force = false } = {}) => {
+      if ((aiBusy || aiToastActive) && !force) return;
+      if (aiToastTimer) { win.clearTimeout(aiToastTimer); aiToastTimer = 0; }
+      aiToastActive = false;
+      aiBar.classList.remove(`${NS}-visible`, `${NS}-ai-done`);
+      hideAiPreview();
+    };
+
+    const positionAiBar = (anchorRect) => {
+      const r = anchorRect || lastAnchorRect;
+      if (!r) return;
+      const bw = aiBar.offsetWidth || 300;
+      const bh = aiBar.offsetHeight || 34;
+      const cx = r.left + r.width / 2 - bw / 2;
+      const left = Math.max(4, Math.min(win.innerWidth - bw - 4, cx));
+      let top = r.bottom + 8;
+      if (top + bh > win.innerHeight - 4) {
+        top = Math.max(4, r.top - bh - 44);
+      }
+      aiBar.style.left = `${Math.round(left)}px`;
+      aiBar.style.top = `${Math.round(top)}px`;
+    };
+
+    const positionAiPreview = () => {
+      if (!aiPreview.classList.contains(`${NS}-visible`)) return;
+      const br = aiBar.getBoundingClientRect();
+      const pw = aiPreview.offsetWidth || 368;
+      const ph = aiPreview.offsetHeight || 96;
+      const left = Math.max(4, Math.min(win.innerWidth - pw - 4, br.left + br.width / 2 - pw / 2));
+      let top = br.bottom + 6;
+      if (top + ph > win.innerHeight - 4) top = Math.max(4, br.top - ph - 6);
+      aiPreview.style.left = `${Math.round(left)}px`;
+      aiPreview.style.top = `${Math.round(top)}px`;
+    };
+
+    const showAiStylePreview = ({ autoFadeMs = 7000 } = {}) => {
+      clearAiPreviewTimers();
+      while (aiPreview.firstChild) aiPreview.firstChild.remove();
+      const style = String(getPref("ai.style") || "layered");
+      const layeredMode = String(getPref("ai.layeredMode") || "same-color");
+      const density = String(getPref("ai.density") || "balanced");
+      const vis = visibleNumericSlots().map((n) => Object.assign({ num: n }, slotInfo(n)));
+      const slotA = vis[0] || Object.assign({ num: "1" }, slotInfo("1"));
+      const slotB = vis[3] || vis[1] || Object.assign({ num: "5" }, slotInfo("5"));
+      const slotC = vis[2] || vis[1] || Object.assign({ num: "3" }, slotInfo("3"));
+      const hexRgba = (hex, a) => {
+        const rgb = hexToRgbTuple(hex) || [255, 212, 0];
+        return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+      };
+
+      const head = doc.createElement("div");
+      head.className = `${NS}-prev-head`;
+      const kicker = doc.createElement("span");
+      kicker.className = `${NS}-prev-kicker`;
+      const modeDesc =
+        style === "layered"
+          ? layeredMode === "cross-code"
+            ? `✨ Layered · ⇄ Cross-Code · ${density}`
+            : `✨ Layered · == Same-Color · ${density}`
+          : `${style === "highlight" ? "🖍️ Highlight" : style === "text" ? "🎨 Text Color" : "🖊️ Underline"} · ${density}`;
+      kicker.textContent = `Style Sample — ${modeDesc}`;
+      head.appendChild(kicker);
+      const xBtn = doc.createElement("button");
+      xBtn.type = "button";
+      xBtn.className = `${NS}-ai-x`;
+      xBtn.textContent = "×";
+      xBtn.title = "Hide sample preview";
+      xBtn.addEventListener("click", (e) => { stop(e); hideAiPreview(); });
+      head.appendChild(xBtn);
+      aiPreview.appendChild(head);
+
+      const body = doc.createElement("div");
+      body.className = `${NS}-prev-body`;
+      const mkSpan = (parent, txt, slot, role) => {
+        const sp = doc.createElement("span");
+        sp.textContent = txt;
+        if (role === "hl" || role === "layered-base") {
+          sp.className = `${NS}-prev-hl`;
+          sp.style.backgroundColor = hexRgba(slot.hex, 0.28);
+        } else if (role === "text") {
+          sp.style.color = slot.hex;
+          sp.style.fontWeight = "500";
+        } else if (role === "ul") {
+          sp.className = `${NS}-prev-ul`;
+          sp.style.borderBottom = `2px solid ${slot.hex}`;
+        }
+        sp.title = `${slot.name} — ${slot.label}`;
+        parent.appendChild(sp);
+        return sp;
+      };
+
+      body.appendChild(doc.createTextNode("In this study, "));
+      if (style === "layered") {
+        const outer = mkSpan(body, "", slotA, "layered-base");
+        outer.appendChild(doc.createTextNode("provenance cues "));
+        mkSpan(
+          outer,
+          layeredMode === "cross-code" ? "shape empirical trust" : "shape authenticity judgments",
+          layeredMode === "cross-code" ? slotB : slotA,
+          "ul"
+        );
+        outer.appendChild(doc.createTextNode(" across observers"));
+      } else {
+        mkSpan(body, "provenance cues shape authenticity judgments", slotA, style === "highlight" ? "hl" : style === "text" ? "text" : "ul");
+      }
+
+      if (density === "sparse") {
+        body.appendChild(doc.createTextNode(", while qualitative field studies remain under-explored."));
+      } else if (density === "balanced") {
+        body.appendChild(doc.createTextNode(", while "));
+        mkSpan(body, "qualitative field studies remain scarce", slotC, style === "highlight" || style === "layered" ? "hl" : style === "text" ? "text" : "ul");
+        body.appendChild(doc.createTextNode(" across domains."));
+      } else {
+        body.appendChild(doc.createTextNode(" ("));
+        mkSpan(body, "N = 240, p < .01", slotB, style === "text" ? "text" : style === "underline" ? "ul" : "hl");
+        body.appendChild(doc.createTextNode("), yet "));
+        mkSpan(body, "longitudinal replication remains absent", slotC, style === "highlight" || style === "layered" ? "hl" : style === "text" ? "text" : "ul");
+        body.appendChild(doc.createTextNode("."));
+      }
+      aiPreview.appendChild(body);
+
+      const foot = doc.createElement("div");
+      foot.className = `${NS}-prev-foot`;
+      const keys =
+        density === "sparse" && !(style === "layered" && layeredMode === "cross-code")
+          ? [slotA]
+          : style === "layered" && layeredMode === "cross-code"
+          ? density === "sparse" ? [slotA, slotB] : [slotA, slotB, slotC]
+          : density === "thorough" ? [slotA, slotB, slotC] : [slotA, slotC];
+      const seenK = new Set();
+      for (const s of keys) {
+        if (!s || seenK.has(s.num)) continue;
+        seenK.add(s.num);
+        const kEl = doc.createElement("span");
+        kEl.className = `${NS}-prev-key`;
+        const dEl = doc.createElement("span");
+        dEl.className = `${NS}-prev-dot`;
+        dEl.style.backgroundColor = s.hex;
+        kEl.append(dEl, doc.createTextNode(s.name));
+        foot.appendChild(kEl);
+      }
+      aiPreview.appendChild(foot);
+
+      aiPreview.classList.remove(`${NS}-fading`);
+      aiPreview.classList.add(`${NS}-visible`);
+      aiBar.querySelector(`.${NS}-ai-eye`)?.classList.add(`${NS}-eye-open`);
+      positionAiPreview();
+      scheduleAiPreviewFade(autoFadeMs);
+    };
+
+    const showAiResultToast = (info) => {
+      hideAiBar({ force: true });
+      aiToastActive = true;
+      aiBar.classList.add(`${NS}-visible`, `${NS}-ai-done`);
+      while (aiBar.firstChild) aiBar.firstChild.remove();
+
+      const sec = ((info.elapsedMs || 0) / 1000).toFixed(1);
+      const lbl = doc.createElement("span");
+      lbl.className = `${NS}-ai-status`;
+      lbl.textContent = `✅ ${info.appliedCount} span${info.appliedCount === 1 ? "" : "s"} (${sec}s)`;
+      aiBar.appendChild(lbl);
+
+      if (info.appliedRanges?.length) {
+        const undoBtn = doc.createElement("button");
+        undoBtn.type = "button";
+        undoBtn.className = `${NS}-ai-chip`;
+        undoBtn.textContent = "↩ Undo";
+        undoBtn.title = "Undo all AI highlights from this Zing (Ctrl+Z also works)";
+        undoBtn.addEventListener("click", (e) => {
+          stop(e);
+          undoProseMirrorZingRanges(editor, info.appliedRanges);
+          hideAiBar({ force: true });
+        });
+        aiBar.appendChild(undoBtn);
+
+        if (info.density !== "sparse") {
+          const spBtn = doc.createElement("button");
+          spBtn.type = "button";
+          spBtn.className = `${NS}-ai-chip`;
+          spBtn.textContent = "Try Sparse";
+          spBtn.title = "Undo and re-run with Sparse density (~15–25% high-signal snippets)";
+          spBtn.addEventListener("click", (e) => {
+            stop(e);
+            undoProseMirrorZingRanges(editor, info.appliedRanges);
+            setPref("ai.density", "sparse");
+            executeBarZing({ selFrom: info.selFrom, selTo: info.selTo, style: info.style, layeredMode: info.layeredMode, density: "sparse" });
+          });
+          aiBar.appendChild(spBtn);
+        }
+
+        if (info.style === "layered") {
+          const altLayer = info.layeredMode === "cross-code" ? "same-color" : "cross-code";
+          const flipBtn = doc.createElement("button");
+          flipBtn.type = "button";
+          flipBtn.className = `${NS}-ai-chip`;
+          flipBtn.textContent = altLayer === "cross-code" ? "⇄ Cross-Code" : "== Same-Color";
+          flipBtn.title = `Undo and re-run Layered style with ${altLayer === "cross-code" ? "Cross-Category Dual-Coding" : "Same-Color Emphasis"}`;
+          flipBtn.addEventListener("click", (e) => {
+            stop(e);
+            undoProseMirrorZingRanges(editor, info.appliedRanges);
+            setPref("ai.layeredMode", altLayer);
+            executeBarZing({ selFrom: info.selFrom, selTo: info.selTo, style: "layered", layeredMode: altLayer, density: info.density });
+          });
+          aiBar.appendChild(flipBtn);
+        }
+      }
+
+      const xBtn = doc.createElement("button");
+      xBtn.type = "button";
+      xBtn.className = `${NS}-ai-x`;
+      xBtn.textContent = "×";
+      xBtn.addEventListener("click", (e) => { stop(e); hideAiBar({ force: true }); });
+      aiBar.appendChild(xBtn);
+
+      positionAiBar(lastAnchorRect);
+      aiToastTimer = win.setTimeout(() => {
+        if (!isDead(win)) hideAiBar({ force: true });
+      }, 9000);
+    };
+
+    const executeBarZing = async (overrides = null) => {
+      if (aiBusy) return;
+      const bridge = getTriageBridge();
+      if (!bridge) return;
+      const core = getCore(editor);
+      const state = core?.view?.state;
+      if (!state) return;
+      const selFrom = overrides?.selFrom != null ? overrides.selFrom : state.selection.from;
+      const selTo = overrides?.selTo != null ? overrides.selTo : state.selection.to;
+      const selWords = Math.max(1, (win.getSelection()?.toString()?.trim() || "").split(/\s+/).length);
+
+      bar.classList.remove(`${NS}-visible`);
+      hideFmt();
+      hideAiBar({ force: true });
+
+      let cancelled = false;
+      aiBusy = true;
+      aiBar.classList.add(`${NS}-visible`);
+      while (aiBar.firstChild) aiBar.firstChild.remove();
+      const status = bridge.getNoteCodingStatus?.();
+      const txt = doc.createElement("span");
+      txt.className = `${NS}-ai-status`;
+      txt.textContent = `✨ Coding ${selWords} words${status?.model ? ` (${status.model})` : ""}…`;
+      aiBar.appendChild(txt);
+      const cancelBtn = doc.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = `${NS}-ai-chip ${NS}-danger`;
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", (e) => {
+        stop(e);
+        cancelled = true;
+        aiBusy = false;
+        hideAiBar({ force: true });
+        showInlineNotice(doc, "AI Zing cancelled.", 1600);
+      });
+      aiBar.appendChild(cancelBtn);
+      positionAiBar(lastAnchorRect);
+
+      try {
+        const res = await runAiZingOnEditor(editor, Object.assign({}, overrides || {}, {
+          selFrom,
+          selTo,
+          isCancelled: () => cancelled,
+        }));
+        aiBusy = false;
+        if (cancelled) return;
+        if (!res || !res.appliedCount) {
+          hideAiBar({ force: true });
+          showInlineNotice(doc, "AI found 0 verbatim-verifiable spans (existing highlights & citations untouched).", 3500);
+          return;
+        }
+        showAiResultToast(res);
+      } catch (err) {
+        aiBusy = false;
+        hideAiBar({ force: true });
+        if (!cancelled && !/cancelled/i.test(String(err?.message || ""))) {
+          showInlineNotice(doc, `AI Zing failed: ${err?.message || err}`, 4500);
+          logError(err);
+        }
+      }
+    };
+
+    const renderAiBar = () => {
+      while (aiBar.firstChild) aiBar.firstChild.remove();
+      const bridge = getTriageBridge();
+      if (!bridge) return false;
+
+      if (!aiExpanded) {
+        const pill = doc.createElement("button");
+        pill.type = "button";
+        pill.className = `${NS}-ai-zing`;
+        pill.textContent = "✨ AI Zing ▾";
+        pill.title = "Open AI Semantic Highlighting controls";
+        const expand = (e) => {
+          if (e) stop(e);
+          aiExpanded = true;
+          renderAiBar();
+          positionAiBar(lastAnchorRect);
+          if (getPref("ai.showStylePreview") !== false) showAiStylePreview({ autoFadeMs: 7000 });
+        };
+        pill.addEventListener("click", expand);
+        pill.addEventListener("mouseenter", () => expand(null));
+        aiBar.appendChild(pill);
+        return true;
+      }
+
+      const STYLE_CYCLE = [
+        { id: "layered", label: "✨ Layered", title: "Layered Study Style: soft highlight + bright colored anchor underline" },
+        { id: "highlight", label: "🖍️ Highlight", title: "Background highlight marks only" },
+        { id: "text", label: "🎨 Text", title: "Semantic colored text only" },
+        { id: "underline", label: "🖊️ Underline", title: "Subtle colored underlines only" },
+      ];
+      const DENSITY_CYCLE = [
+        { id: "sparse", label: "Sparse", title: "Sparse (~15–25% · high-signal claims & terms)" },
+        { id: "balanced", label: "Balanced", title: "Balanced (~30–45% · crisp visual hierarchy)" },
+        { id: "thorough", label: "Thorough", title: "Thorough (~50–65% · dense qualitative coding)" },
+      ];
+      const curStyle = STYLE_CYCLE.find((x) => x.id === String(getPref("ai.style") || "layered")) || STYLE_CYCLE[0];
+      const curDensity = DENSITY_CYCLE.find((x) => x.id === String(getPref("ai.density") || "balanced")) || DENSITY_CYCLE[1];
+      const isCross = String(getPref("ai.layeredMode") || "same-color") === "cross-code";
+      const st = bridge.getNoteCodingStatus?.();
+
+      const zingBtn = doc.createElement("button");
+      zingBtn.type = "button";
+      zingBtn.className = `${NS}-ai-zing`;
+      zingBtn.textContent = "✨ Zing";
+      zingBtn.title = `AI semantic-highlight selection verbatim (${curStyle.label} · ${curDensity.label}${st?.model ? ` · ${st.model}` : ""})`;
+      zingBtn.addEventListener("click", (e) => { stop(e); executeBarZing(); });
+      aiBar.appendChild(zingBtn);
+
+      const styleBtn = doc.createElement("button");
+      styleBtn.type = "button";
+      styleBtn.className = `${NS}-ai-chip`;
+      styleBtn.textContent = curStyle.label;
+      styleBtn.title = `${curStyle.title} — click to cycle`;
+      styleBtn.addEventListener("click", (e) => {
+        stop(e);
+        const idx = STYLE_CYCLE.findIndex((x) => x.id === curStyle.id);
+        setPref("ai.style", STYLE_CYCLE[(idx + 1) % STYLE_CYCLE.length].id);
+        renderAiBar();
+        positionAiBar(lastAnchorRect);
+        showAiStylePreview({ autoFadeMs: 7000 });
+      });
+      aiBar.appendChild(styleBtn);
+
+      if (curStyle.id === "layered") {
+        const layBtn = doc.createElement("button");
+        layBtn.type = "button";
+        layBtn.className = `${NS}-ai-chip` + (isCross ? ` ${NS}-cross` : "");
+        layBtn.textContent = isCross ? "⇄ Cross-Code" : "== Same-Color";
+        layBtn.title = isCross
+          ? "Cross-Category Dual-Coding — click for Same-Color Emphasis"
+          : "Same-Color Emphasis — click for Cross-Category Dual-Coding";
+        layBtn.addEventListener("click", (e) => {
+          stop(e);
+          setPref("ai.layeredMode", isCross ? "same-color" : "cross-code");
+          renderAiBar();
+          positionAiBar(lastAnchorRect);
+          showAiStylePreview({ autoFadeMs: 7000 });
+        });
+        aiBar.appendChild(layBtn);
+      }
+
+      const denBtn = doc.createElement("button");
+      denBtn.type = "button";
+      denBtn.className = `${NS}-ai-chip`;
+      denBtn.textContent = curDensity.label;
+      denBtn.title = `${curDensity.title} — click to cycle`;
+      denBtn.addEventListener("click", (e) => {
+        stop(e);
+        const idx = DENSITY_CYCLE.findIndex((x) => x.id === curDensity.id);
+        setPref("ai.density", DENSITY_CYCLE[(idx + 1) % DENSITY_CYCLE.length].id);
+        renderAiBar();
+        positionAiBar(lastAnchorRect);
+        showAiStylePreview({ autoFadeMs: 7000 });
+      });
+      aiBar.appendChild(denBtn);
+
+      const eyeBtn = doc.createElement("button");
+      eyeBtn.type = "button";
+      eyeBtn.className = `${NS}-ai-chip ${NS}-ai-eye` + (aiPreview.classList.contains(`${NS}-visible`) ? ` ${NS}-eye-open` : "");
+      eyeBtn.textContent = "👁";
+      eyeBtn.title = "Show or hide live style sample preview card";
+      eyeBtn.addEventListener("click", (e) => {
+        stop(e);
+        if (aiPreview.classList.contains(`${NS}-visible`)) hideAiPreview();
+        else showAiStylePreview({ autoFadeMs: 9000 });
+      });
+      aiBar.appendChild(eyeBtn);
+      return true;
+    };
+
     const hide = () => {
       bar.classList.remove(`${NS}-visible`);
       hideFmt();
+      hideAiBar({ force: false });
     };
 
     const update = () => {
@@ -1288,8 +2037,9 @@
         if (!sel || sel.isCollapsed || !sel.rangeCount) return hide();
         const pm = doc.querySelector(".primary-editor");
         if (!pm || !pm.contains(sel.anchorNode) || !pm.contains(sel.focusNode)) return hide();
+        const rawSelText = sel.toString().trim();
         const minChars = Math.max(1, parseInt(getPref("bar.minChars"), 10) || 2);
-        if (sel.toString().trim().length < minChars) return hide();
+        if (rawSelText.length < minChars) return hide();
 
         if (!rendered) {
           const hasAny = render();
@@ -1302,6 +2052,7 @@
         const rects = range.getClientRects();
         const whole = range.getBoundingClientRect();
         const first = rects.length ? rects[0] : whole;
+        lastAnchorRect = whole;
         bar.classList.add(`${NS}-visible`);
         const bw = bar.offsetWidth;
         const bh = bar.offsetHeight;
@@ -1314,6 +2065,25 @@
         const left = Math.min(Math.max(4, cx - bw / 2), Math.max(4, win.innerWidth - bw - 4));
         bar.style.top = `${Math.round(top)}px`;
         bar.style.left = `${Math.round(left)}px`;
+
+        // Below-selection AI Semantic Highlighting ("Zing") Strip
+        const aiMode = String(getPref("ai.barMode") || "full");
+        const aiMin = Math.max(15, parseInt(getPref("ai.minChars"), 10) || 60);
+        if (!aiBusy && !aiToastActive && aiMode !== "off" && getTriageBridge() && rawSelText.length >= aiMin) {
+          const wasVisible = aiBar.classList.contains(`${NS}-visible`);
+          if (!wasVisible) aiExpanded = aiMode !== "pill";
+          if (renderAiBar()) {
+            aiBar.classList.add(`${NS}-visible`);
+            positionAiBar(whole);
+            if (!wasVisible && aiExpanded && getPref("ai.showStylePreview") !== false) {
+              showAiStylePreview({ autoFadeMs: 7000 });
+            } else if (aiPreview.classList.contains(`${NS}-visible`)) {
+              positionAiPreview();
+            }
+          }
+        } else if (!aiBusy && !aiToastActive) {
+          hideAiBar({ force: true });
+        }
       } catch (e) {
         hide();
       }
@@ -1328,7 +2098,7 @@
         doc,
         "mousedown",
         (e) => {
-          if (!bar.contains(e.target) && !fmtPop.contains(e.target)) {
+          if (!bar.contains(e.target) && !fmtPop.contains(e.target) && !aiBar.contains(e.target) && !aiPreview.contains(e.target)) {
             mouseDown = true;
             hide();
           }
@@ -1348,7 +2118,10 @@
         doc,
         "keydown",
         (e) => {
-          if (e.key === "Escape") hideFmt();
+          if (e.key === "Escape") {
+            hideFmt();
+            hideAiBar({ force: true });
+          }
         },
         true,
       ],
@@ -1372,12 +2145,16 @@
 
     doc.body.appendChild(bar);
     doc.body.appendChild(fmtPop);
+    doc.body.appendChild(aiBar);
+    doc.body.appendChild(aiPreview);
     return {
       invalidate() {
         rendered = false;
         hide();
       },
       destroy() {
+        clearAiPreviewTimers();
+        if (aiToastTimer) win.clearTimeout(aiToastTimer);
         try {
           Zotero.Prefs.unregisterObserver(prefObs);
         } catch (_) {
@@ -1393,6 +2170,8 @@
         }
         bar.remove();
         fmtPop.remove();
+        aiBar.remove();
+        aiPreview.remove();
       },
     };
   }
@@ -2219,6 +2998,32 @@
       add(item(`🔊 Pronounce "${preview}"`, "", null, () => pronounceText(selText, null, win)));
     }
 
+    const rawSelFull = !isDead(win) ? (win.getSelection()?.toString() || "").trim() : "";
+    if (editable && getTriageBridge() && rawSelFull.length >= 15) {
+      const st = String(getPref("ai.style") || "layered");
+      const stLbl = st === "highlight" ? "Highlights" : st === "text" ? "Text Color" : st === "underline" ? "Underlines" : "Layered";
+      add(
+        item(`✨ AI Zing Selection (${stLbl})`, "", null, async () => {
+          try {
+            if (!isDead(win)) showInlineNotice(win.document, "✨ Running AI Zing on selection…", 3000);
+            const res = await runAiZingOnEditor(editor);
+            if (!isDead(win)) {
+              showInlineNotice(
+                win.document,
+                res.appliedCount > 0
+                  ? `✅ AI Zing applied ${res.appliedCount} span(s) (Ctrl+Z to undo)`
+                  : "AI found 0 verbatim-verifiable spans.",
+                3200
+              );
+            }
+          } catch (e) {
+            logError(e);
+            if (!isDead(win)) showInlineNotice(win.document, `AI Zing failed: ${e.message || e}`, 4500);
+          }
+        })
+      );
+    }
+
     // Extract Taxonomy Digest submenu (available with or without selection)
     const digestMenu = doc.createXULElement("menu");
     digestMenu.setAttribute("label", "📊 Extract Taxonomy Digest");
@@ -2694,7 +3499,7 @@
     const root = doc.body.firstElementChild || doc.body;
     const seen = new Set();
 
-    const record = (rawColor, kind, text) => {
+    const record = (rawColor, kind, text, comment = "") => {
       const cleanText = String(text || "").replace(/\s+/g, " ").trim();
       const hex = normalizeColorToHex(rawColor);
       if (!cleanText || !hex) return;
@@ -2709,7 +3514,7 @@
         slotKey: slotKey || "",
         kind,
         text: cleanText,
-        comment: "",
+        comment: String(comment || "").trim(),
         linkUrl: "",
         pageDisplay: "",
         hex: info ? info.hex : hex,
@@ -2719,17 +3524,44 @@
       });
     };
 
+    const parseAiRationale = (el) => {
+      const rawTitle = String(el?.getAttribute?.("title") || "").trim();
+      if (!rawTitle || !/^\[AI\]/i.test(rawTitle)) return "";
+      const m = /^\[AI\]\s*[^:—]+(?:\s*[—:]\s*)(.+)$/i.exec(rawTitle);
+      return m ? m[1].trim() : rawTitle.replace(/^\[AI\]\s*/i, "").trim();
+    };
+
     for (const el of root.querySelectorAll("span, font, u")) {
       const tag = el.tagName.toLowerCase();
       const text = el.textContent || "";
+      const rationale = parseAiRationale(el);
       if (tag === "font" && el.getAttribute("color")) {
-        record(el.getAttribute("color"), "text", text);
+        record(el.getAttribute("color"), "text", text, rationale);
       } else if (tag === "u") {
         const uCol = el.style?.textDecorationColor || "";
-        if (uCol) record(uCol, "underline", text);
+        if (uCol) {
+          // Smart Layered Deduplication: if enclosed in a background highlight of the SAME taxonomy slot,
+          // skip duplicate entry; keep Cross-Category Dual-Coded underlines under their contrasting slot!
+          const uHex = normalizeColorToHex(uCol);
+          const uSlot = uHex ? matchHexToSlotKey(uHex) : "";
+          let sameColorParentHl = false;
+          let anc = el.parentElement;
+          while (anc && anc !== root) {
+            if (anc.tagName.toLowerCase() === "span" && anc.style?.backgroundColor) {
+              const pHex = normalizeColorToHex(anc.style.backgroundColor);
+              const pSlot = pHex ? matchHexToSlotKey(pHex) : "";
+              if ((uSlot && pSlot && uSlot === pSlot) || (uHex && pHex && uHex === pHex)) {
+                sameColorParentHl = true;
+                break;
+              }
+            }
+            anc = anc.parentElement;
+          }
+          if (!sameColorParentHl) record(uCol, "underline", text, rationale);
+        }
       } else if (tag === "span") {
-        if (el.style?.color) record(el.style.color, "text", text);
-        if (el.style?.backgroundColor) record(el.style.backgroundColor, "highlight", text);
+        if (el.style?.color) record(el.style.color, "text", text, rationale);
+        if (el.style?.backgroundColor) record(el.style.backgroundColor, "highlight", text, rationale);
       }
     }
 
@@ -3591,6 +4423,11 @@
       createDigestNoteFromEditor,
       batchPreviewNotes,
       batchApplyNotes,
+      getTriageBridge,
+      collectProseMirrorSelectionText,
+      applyProseMirrorZingMatches,
+      undoProseMirrorZingRanges,
+      runAiZingOnEditor,
       applyToActiveEditor(kind, slot) {
         const ed = [...attached.values()].map((r) => r.editor).find((e) => e._iframeWindow?.document?.hasFocus?.());
         if (ed) runAction(ed, slot === null ? { clear: kind } : { kind, slot });
