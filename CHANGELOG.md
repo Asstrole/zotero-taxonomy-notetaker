@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 — 2026-12-15
+
+- **Zero-Selection Cursor Palette Trigger (`Alt+P` & `Ctrl+Shift+Click`):**
+  - Press **`Alt+P`** or **`Ctrl+Shift+Click`** anywhere inside Zotero's Note Editor to open the floating taxonomy palette right at your cursor with **zero text selected** — ideal for 1-click `📊 Insert Taxonomy Card` or `Aa` formatting without selecting placeholder text (toggleable via `bar.ctrlShiftClick` in Settings).
+- **`🔤 Note Font ▸` Inside Floating `Aa` Dropdown + `.tnt-card-popover` Overflow Fix:**
+  - Added **`🔤 Note Font ▸`** right below `Block Quote` in the floating palette's `Aa` Format Text dropdown, launching the full 135+ font picker (`This Note` / `All Notes`) matching Obsidian `1.8.0`.
+  - Widened `#tnt-card-popover` to `296px` with proper word-wrapping and overflow containment so subtitle labels never bleed past the popover edge.
+- **Opt-In `🔀 Layer` Orthogonal AI Zing Over Manual Highlights:**
+  - Added `ai.permitLayering` (default `false`) in Settings and a conditional **`🔀 Layer: Off/On`** toggle chip on the below-selection AI Zing bar whenever the current selection contains existing manual ProseMirror marks. When enabled, AI Zing layers orthogonal ProseMirror marks (e.g., colored underline over manual background highlight) atomically while preserving every manual highlight untouched.
+
 ## 1.7.0 — 2026-12-15
 
 - **1-Click `📊 Insert Taxonomy Card` Button (On-the-Fly Compact Visual Card Images & Editable HTML Boxes):**

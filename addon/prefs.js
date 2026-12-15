@@ -68,6 +68,7 @@ pref("extensions.taxonomy-notetaker.underline.thickness", "2px");
 pref("extensions.taxonomy-notetaker.shortcuts.enabled", true);
 pref("extensions.taxonomy-notetaker.shortcuts.background", true);
 pref("extensions.taxonomy-notetaker.bar.enabled", true);
+pref("extensions.taxonomy-notetaker.bar.ctrlShiftClick", true);
 pref("extensions.taxonomy-notetaker.bar.minChars", 2);
 pref("extensions.taxonomy-notetaker.bar.showDigits", true);
 // "text" | "background" | "underline"
@@ -94,6 +95,7 @@ pref("extensions.taxonomy-notetaker.ai.layeredMode", "same-color");
 // "sparse" | "balanced" | "thorough"
 pref("extensions.taxonomy-notetaker.ai.density", "balanced");
 pref("extensions.taxonomy-notetaker.ai.showStylePreview", true);
+pref("extensions.taxonomy-notetaker.ai.permitLayering", false);
 
 // ── Obsidian bridge ────────────────────────────────────────────────────────
 pref("extensions.taxonomy-notetaker.obsidian.vault", "");

@@ -414,21 +414,64 @@
     return chroma >= 28;
   }
 
-  function isProtectedProseMirrorMark(mark) {
+  function isProtectedProseMirrorMark(mark, { permitLayering = false } = {}) {
     const name = String(mark?.type?.name || "");
-    if (name === "code" || name === "link" || name === "underline") return true;
+    if (name === "code" || name === "link") return true;
+    if (permitLayering) return false;
+    if (name === "underline") return true;
     const col = String(mark?.attrs?.color || "");
     if (name === "backgroundColor") return isSemanticManualColor("bg", col);
     if (name === "textColor") return isSemanticManualColor("text", col);
     return false;
   }
 
+  function hasSemanticManualMarkInSelection(state, selFrom, selTo) {
+    let found = false;
+    const docNode = state?.doc;
+    if (!docNode || selTo <= selFrom) return false;
+    function walk(node, pos) {
+      if (!node || found) return;
+      const sz = Number(node.nodeSize || 0);
+      if (pos + sz <= selFrom || pos >= selTo) return;
+      if (node.isText) {
+        const marks = node.marks || [];
+        for (let m = 0; m < marks.length; m++) {
+          const nm = String(marks[m]?.type?.name || "");
+          const col = String(marks[m]?.attrs?.color || "");
+          if (
+            nm === "underline" ||
+            (nm === "backgroundColor" && isSemanticManualColor("bg", col)) ||
+            (nm === "textColor" && isSemanticManualColor("text", col))
+          ) {
+            found = true;
+            return;
+          }
+        }
+        return;
+      }
+      let cp = pos + 1;
+      for (let i = 0; i < Number(node.childCount || 0); i++) {
+        const ch = node.child(i);
+        walk(ch, cp);
+        cp += Number(ch?.nodeSize || 0);
+      }
+    }
+    let off = 0;
+    for (let i = 0; i < Number(docNode.childCount || 0); i++) {
+      const ch = docNode.child(i);
+      walk(ch, off);
+      off += Number(ch?.nodeSize || 0);
+    }
+    return found;
+  }
+
   /**
    * Iteratively collects plain text + exact ProseMirror position mapping for [selFrom, selTo],
    * skipping code blocks, math, citations, links, and genuine manual highlights/colors while
    * allowing pasted neutral dark-theme/web prose (e.g. NotebookLM) to be AI-coded cleanly.
+   * When permitLayering=true, records existing manual mark flags per segment so AI layers orthogonally!
    */
-  function collectProseMirrorSelectionText(state, selFrom, selTo) {
+  function collectProseMirrorSelectionText(state, selFrom, selTo, { permitLayering = false } = {}) {
     const SKIP_NODES = new Set(["codeBlock", "math", "math_inline", "math_display", "citation", "image"]);
     const BLOCK_NODES = new Set(["paragraph", "heading", "blockquote", "listItem", "tableCell", "tableHeader"]);
     const segments = [];
@@ -444,8 +487,18 @@
 
       if (node.isText) {
         const marks = node.marks || [];
+        let hasManualBg = false;
+        let hasManualText = false;
+        let hasManualUl = false;
         for (let m = 0; m < marks.length; m++) {
-          if (isProtectedProseMirrorMark(marks[m])) return;
+          if (isProtectedProseMirrorMark(marks[m], { permitLayering })) return;
+          if (permitLayering) {
+            const nm = String(marks[m]?.type?.name || "");
+            const col = String(marks[m]?.attrs?.color || "");
+            if (nm === "backgroundColor" && isSemanticManualColor("bg", col)) hasManualBg = true;
+            else if (nm === "textColor" && isSemanticManualColor("text", col)) hasManualText = true;
+            else if (nm === "underline") hasManualUl = true;
+          }
         }
         const t = String(node.text || "");
         const clipStart = Math.max(0, selFrom - pos);
@@ -457,7 +510,15 @@
         const slice = t.slice(clipStart, clipEnd);
         const start = plain.length;
         plain += slice;
-        segments.push({ pmFrom: pos + clipStart, pmTo: pos + clipEnd, start, end: plain.length });
+        segments.push({
+          pmFrom: pos + clipStart,
+          pmTo: pos + clipEnd,
+          start,
+          end: plain.length,
+          hasManualBg,
+          hasManualText,
+          hasManualUl,
+        });
         lastBlockPos = currentBlockPos;
         return;
       }
@@ -488,7 +549,13 @@
    * Applies verbatim AI matches to the active ProseMirror note editor in ONE atomic transaction
    * (native Ctrl+Z undo + exact range tracking for 1-click Result Toast Undo).
    */
-  function applyProseMirrorZingMatches(editor, plain, segments, matches, { style = "layered", layeredMode = "same-color" } = {}) {
+  function applyProseMirrorZingMatches(
+    editor,
+    plain,
+    segments,
+    matches,
+    { style = "layered", layeredMode = "same-color", permitLayering = false } = {}
+  ) {
     if (!canEdit(editor) || !Array.isArray(matches) || !matches.length) {
       return { appliedCount: 0, appliedRanges: [] };
     }
@@ -503,19 +570,33 @@
     const appliedRanges = [];
     let appliedCount = 0;
 
-    const addRangeMark = (charStart, charEnd, markName, colorVal) => {
-      const mType = marks[markName];
-      if (!mType || charEnd <= charStart) return false;
+    const addRangeMark = (charStart, charEnd, markName, rawHex) => {
+      if (charEnd <= charStart) return false;
       let touched = false;
       for (const seg of segments) {
         if (seg.end <= charStart || seg.start >= charEnd) continue;
         const pmFrom = seg.pmFrom + Math.max(0, charStart - seg.start);
         const pmTo = seg.pmFrom + Math.min(seg.end - seg.start, charEnd - seg.start);
         if (pmTo <= pmFrom) continue;
-        // Replace any pasted opaque dark-theme background/neutral text color cleanly on the matched range
-        tr = tr.removeMark(pmFrom, pmTo, mType);
+
+        let effMark = markName;
+        if (permitLayering) {
+          if (markName === "backgroundColor" && seg.hasManualBg) {
+            effMark = seg.hasManualUl ? (seg.hasManualText ? null : "textColor") : "underline";
+          } else if (markName === "textColor" && seg.hasManualText) {
+            effMark = seg.hasManualUl ? (seg.hasManualBg ? null : "backgroundColor") : "underline";
+          } else if (markName === "underline" && seg.hasManualUl) {
+            effMark = seg.hasManualBg ? (seg.hasManualText ? null : "textColor") : "backgroundColor";
+          }
+          if (!effMark) continue;
+        }
+        const mType = marks[effMark];
+        if (!mType) continue;
+        const colorVal = effMark === "backgroundColor" ? bgColor(rawHex) : rawHex;
+        // Only clear non-manual pasted dark-theme background/text marks — never remove an existing manual mark!
+        if (!permitLayering) tr = tr.removeMark(pmFrom, pmTo, mType);
         tr = tr.addMark(pmFrom, pmTo, mType.create(Cu.cloneInto({ color: colorVal }, win)));
-        appliedRanges.push({ pmFrom, pmTo, markName });
+        appliedRanges.push({ pmFrom, pmTo, markName: effMark });
         touched = true;
       }
       return touched;
@@ -525,8 +606,7 @@
       const sKey = String(sp.slot || "1");
       const info = slotInfo(sKey);
       const outerMark = style === "text" ? "textColor" : style === "underline" ? "underline" : "backgroundColor";
-      const outerColor = outerMark === "backgroundColor" ? bgColor(info.hex) : info.hex;
-      if (addRangeMark(sp.start, sp.end, outerMark, outerColor)) {
+      if (addRangeMark(sp.start, sp.end, outerMark, info.hex)) {
         appliedCount++;
         if (style === "layered") {
           const nested = Array.isArray(sp.nestedAnchors) ? sp.nestedAnchors : [];
@@ -589,7 +669,9 @@
     const selTo = opts.selTo != null ? opts.selTo : state.selection.to;
     if (selTo <= selFrom) return { appliedCount: 0, appliedRanges: [], elapsedMs: 0 };
 
-    const { plain, segments } = collectProseMirrorSelectionText(state, selFrom, selTo);
+    const permitLayering =
+      opts.permitLayering != null ? Boolean(opts.permitLayering) : Boolean(getPref("ai.permitLayering"));
+    const { plain, segments } = collectProseMirrorSelectionText(state, selFrom, selTo, { permitLayering });
     if (plain.trim().length < 10) return { appliedCount: 0, appliedRanges: [], elapsedMs: 0 };
 
     const style = opts.style || String(getPref("ai.style") || "layered");
@@ -603,12 +685,17 @@
       layeredMode,
       density,
       includeTooltips: false,
+      permitLayeringOnManual: permitLayering,
       isWholeNote: false,
       isCancelled: opts.isCancelled,
       llmOverride: opts.llmOverride,
     });
     if (opts.isCancelled?.()) return { cancelled: true, appliedCount: 0, appliedRanges: [] };
-    const applied = applyProseMirrorZingMatches(editor, plain, segments, res.matches || [], { style, layeredMode });
+    const applied = applyProseMirrorZingMatches(editor, plain, segments, res.matches || [], {
+      style,
+      layeredMode,
+      permitLayering,
+    });
     return {
       appliedCount: applied.appliedCount,
       appliedRanges: applied.appliedRanges,
@@ -1080,7 +1167,7 @@
   font: 12.5px/1.3 system-ui, -apple-system, sans-serif; user-select: none; -moz-user-select: none;
 }
 #${FMT_POP_ID}.${NS}-visible, #${CARD_POP_ID}.${NS}-visible, #${FONT_POP_ID}.${NS}-visible { display: flex; }
-#${CARD_POP_ID} { width: 266px; padding: 7px; gap: 3px; border-color: rgba(2, 132, 199, 0.36); backdrop-filter: blur(12px); }
+#${CARD_POP_ID} { width: 296px; max-width: calc(100vw - 12px); box-sizing: border-box; overflow: hidden; padding: 8px; gap: 3px; border-color: rgba(2, 132, 199, 0.36); backdrop-filter: blur(12px); }
 #${CARD_POP_ID} .${NS}-card-head {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 2px 4px 5px; border-bottom: 1px solid rgba(0, 0, 0, 0.12); margin-bottom: 2px;
@@ -1092,15 +1179,15 @@
 }
 #${CARD_POP_ID} .${NS}-card-theme:hover { border-color: rgba(2, 132, 199, 0.55); }
 #${CARD_POP_ID} .${NS}-card-item {
-  display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 6px 7px;
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px;
   border: 1px solid transparent; border-radius: 7px; background: transparent;
-  color: inherit; cursor: pointer; text-align: left;
+  color: inherit; cursor: pointer; text-align: left; white-space: normal;
 }
 #${CARD_POP_ID} .${NS}-card-item:hover { background: rgba(0, 0, 0, 0.07); border-color: rgba(2, 132, 199, 0.32); }
 #${CARD_POP_ID} .${NS}-card-ic { font-size: 14px; line-height: 1.2; flex-shrink: 0; margin-top: 1px; }
-#${CARD_POP_ID} .${NS}-card-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-#${CARD_POP_ID} .${NS}-card-name { font-size: 12px; font-weight: 600; line-height: 1.25; }
-#${CARD_POP_ID} .${NS}-card-sub { font-size: 10.5px; opacity: 0.72; line-height: 1.25; }
+#${CARD_POP_ID} .${NS}-card-copy { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
+#${CARD_POP_ID} .${NS}-card-name { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: normal; }
+#${CARD_POP_ID} .${NS}-card-sub { font-size: 10.5px; opacity: 0.72; line-height: 1.3; white-space: normal; overflow-wrap: break-word; }
 #${CARD_POP_ID} .${NS}-fmt-sep { height: 1px; background: rgba(0, 0, 0, 0.12); margin: 3px 2px; }
 #${FMT_POP_ID} { width: 192px; padding: 6px; gap: 3px; }
 #${FMT_POP_ID} .${NS}-fmt-row { display: flex; justify-content: space-around; gap: 2px; }
@@ -1336,7 +1423,7 @@
   }
 
   // ── floating quick-swatch bar + Aa Format Text popover ─────────────────────
-  function createBar(editor, win, doc) {
+  function createBar(editor, win, doc, fontPop = null) {
     const bar = doc.createElement("div");
     bar.id = BAR_ID;
     bar.setAttribute("role", "toolbar");
@@ -1556,6 +1643,28 @@
           hideFmt();
         });
         fmtPop.appendChild(btn);
+      }
+
+      if (fontPop && typeof fontPop.toggle === "function") {
+        const sepFont = doc.createElement("div");
+        sepFont.className = `${NS}-fmt-sep`;
+        fmtPop.appendChild(sepFont);
+        const fBtn = doc.createElement("button");
+        fBtn.type = "button";
+        fBtn.className = `${NS}-fmt-item`;
+        const fChk = doc.createElement("span");
+        fChk.className = `${NS}-fmt-check`;
+        fChk.textContent = "🔤";
+        const fLbl = doc.createElement("span");
+        fLbl.textContent = "Note Font ▸";
+        fBtn.append(fChk, fLbl);
+        fBtn.addEventListener("click", (e) => {
+          stop(e);
+          const anchor = bar.querySelector(`.${NS}-aa-btn`) || bar;
+          hideFmt();
+          fontPop.toggle(anchor);
+        });
+        fmtPop.appendChild(fBtn);
       }
 
       if (menu.clearFormatting) {
@@ -2240,14 +2349,73 @@
         else showAiStylePreview({ autoFadeMs: 9000 });
       });
       aiBar.appendChild(eyeBtn);
+
+      const coreForManual = getCore(editor);
+      const stForManual = coreForManual?.view?.state;
+      if (stForManual && hasSemanticManualMarkInSelection(stForManual, stForManual.selection.from, stForManual.selection.to)) {
+        const isPerm = Boolean(getPref("ai.permitLayering"));
+        const layManBtn = doc.createElement("button");
+        layManBtn.type = "button";
+        layManBtn.className = `${NS}-ai-chip` + (isPerm ? ` ${NS}-cross` : "");
+        layManBtn.textContent = isPerm ? "🔀 Layer: On" : "🔀 Layer: Off";
+        layManBtn.title = isPerm
+          ? "Permit Layering ON — AI layers orthogonally over existing manual highlights without altering them (click to skip manual highlights)"
+          : "Manual highlights are currently skipped — click to enable orthogonal AI layering over existing manual highlights";
+        layManBtn.addEventListener("click", (e) => {
+          stop(e);
+          setPref("ai.permitLayering", !isPerm);
+          renderAiBar();
+          positionAiBar(lastAnchorRect);
+        });
+        aiBar.appendChild(layManBtn);
+      }
+
       return true;
     };
 
+    let pinnedAtCursor = false;
+
     const hide = () => {
+      pinnedAtCursor = false;
       bar.classList.remove(`${NS}-visible`);
       hideFmt();
       hideCardPop();
       hideAiBar({ force: false });
+    };
+
+    const showAtCursor = (pt = null) => {
+      if (isDead(win) || !canEdit(editor)) return false;
+      if (!rendered) {
+        const hasAny = render();
+        rendered = true;
+        if (!hasAny) return false;
+      } else if (!bar.childNodes.length) {
+        return false;
+      }
+      let anchor = null;
+      try {
+        const core = getCore(editor);
+        const view = core?.view;
+        if (view && typeof view.coordsAtPos === "function") {
+          const c = view.coordsAtPos(view.state.selection.head);
+          if (c) anchor = { left: c.left, right: c.right, top: c.top, bottom: c.bottom, width: Math.max(2, c.right - c.left) };
+        }
+      } catch (_) {}
+      if (!anchor && pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+        anchor = { left: pt.x, right: pt.x + 2, top: pt.y - 8, bottom: pt.y + 10, width: 2 };
+      }
+      if (!anchor) return false;
+      pinnedAtCursor = true;
+      bar.classList.add(`${NS}-visible`);
+      const bw = bar.offsetWidth || 300;
+      const bh = bar.offsetHeight || 30;
+      const minTop = getEditorMinTop();
+      let top = anchor.top - bh - 8;
+      if (top < minTop) top = Math.min(win.innerHeight - bh - 8, anchor.bottom + 8);
+      const left = Math.min(Math.max(4, anchor.left + anchor.width / 2 - bw / 2), Math.max(4, win.innerWidth - bw - 4));
+      bar.style.top = `${Math.round(top)}px`;
+      bar.style.left = `${Math.round(left)}px`;
+      return true;
     };
 
     const update = () => {
@@ -2256,7 +2424,11 @@
         if (isDead(win) || !getPref("bar.enabled") || !canEdit(editor)) return hide();
         if (mouseDown) return;
         const sel = win.getSelection();
-        if (!sel || sel.isCollapsed || !sel.rangeCount) return hide();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) {
+          if (pinnedAtCursor) return;
+          return hide();
+        }
+        pinnedAtCursor = false;
         const pm = doc.querySelector(".primary-editor");
         if (!pm || !pm.contains(sel.anchorNode) || !pm.contains(sel.focusNode)) return hide();
         const rawSelText = sel.toString().trim();
@@ -2346,8 +2518,22 @@
       [
         doc,
         "mouseup",
-        () => {
+        (e) => {
           mouseDown = false;
+          const pm = doc.querySelector(".primary-editor");
+          if (
+            e.button === 0 &&
+            e.ctrlKey &&
+            e.shiftKey &&
+            !e.altKey &&
+            !e.metaKey &&
+            getPref("bar.ctrlShiftClick") !== false &&
+            pm &&
+            pm.contains(e.target)
+          ) {
+            showAtCursor({ x: e.clientX, y: e.clientY });
+            return;
+          }
           scheduleUpdate();
         },
         true,
@@ -2357,8 +2543,7 @@
         "keydown",
         (e) => {
           if (e.key === "Escape") {
-            hideFmt();
-            hideCardPop();
+            hide();
             hideAiBar({ force: true });
           }
         },
@@ -2388,6 +2573,7 @@
     doc.body.appendChild(aiBar);
     doc.body.appendChild(aiPreview);
     return {
+      showAtCursor,
       invalidate() {
         rendered = false;
         hide();
@@ -2670,6 +2856,7 @@
   // ── keyboard shortcuts ─────────────────────────────────────────────────────
   function shortcutAction(e) {
     if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+    if (!e.shiftKey && e.code === "KeyP") return { openPalette: true };
     if (!e.shiftKey && e.code === "KeyR") return { repeat: true };
     if (!e.shiftKey && e.code === "KeyM") return { cycleMode: true };
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || "");
@@ -5369,6 +5556,14 @@
       doc.getElementById(NOTICE_ID)?.remove();
     });
 
+    // toolbar F font picker popover + buttons
+    const fontPop = createFontPopover(editor, win, doc);
+    cleanups.push(() => fontPop.destroy());
+
+    // floating bar + Aa format popover (wired to fontPop for Note Font flyout)
+    const bar = createBar(editor, win, doc, fontPop);
+    cleanups.push(() => bar.destroy());
+
     // keyboard
     const onKeyDown = (e) => {
       if (!getPref("shortcuts.enabled")) return;
@@ -5379,21 +5574,18 @@
       e.preventDefault();
       e.stopPropagation();
       if (!canEdit(editor)) return;
+      if (action.openPalette) {
+        bar.showAtCursor();
+        return;
+      }
       runAction(editor, action);
     };
     win.addEventListener("keydown", onKeyDown, true);
     cleanups.push(() => win.removeEventListener("keydown", onKeyDown, true));
 
-    // floating bar + Aa format popover
-    const bar = createBar(editor, win, doc);
-    cleanups.push(() => bar.destroy());
-
-    // toolbar F font picker popover + buttons
-    const fontPop = createFontPopover(editor, win, doc);
-    cleanups.push(() => fontPop.destroy());
-
     syncToolbarButtons(editor, doc, fontPop);
     const mo = new win.MutationObserver(() => {
+      if (isDead(win) || isDead(doc)) return;
       const curKey = editor._item?.key || "";
       if (curKey !== lastItemKey) {
         lastItemKey = curKey;
