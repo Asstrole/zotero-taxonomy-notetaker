@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.0 — 2026-12-15
+
+- **1-Click `📊 Insert Taxonomy Card` Button (On-the-Fly Compact Visual Card Images & Editable HTML Boxes):**
+  - Added a toggleable **`📊`** button (`bar.showCardButton`, default `true`) to the floating selection palette (plus Note Editor right-click **`📊 Insert Taxonomy Card`** submenu) opening a frosted-glass popover with a live **`🌙 Dark` / `☀️ Light`** theme toggle and 4 instant insertions:
+    1. **`🖼️ Visual Summary Card (Compact Image)`** — renders a crisp 2× HiDPI rounded visual summary card image on the fly grouped by your active custom taxonomy colors and embeds it cleanly right into your Zotero note.
+    2. **`📝 Visual Summary Boxes (HTML)`** — inserts editable color-coded `<blockquote>` summary boxes directly into the note.
+    3. **`🎨 Compact Color Key Card (Image)`** — renders a sleek 2× HiDPI visual legend card of your active palette colors, shortcuts, and meanings.
+    4. **`📋 Color Key Table (HTML)`** — inserts an editable shortcut & semantic meaning HTML table.
+- **Cross-App Copy for Obsidian (Preserves Colors):**
+  - Added **`📋 Copy Selection / Note for Obsidian (Keep Colors)`** to the Note Editor right-click menu, converting Zotero note HTML into clean Obsidian Markdown while preserving every semantic highlight, text color, and colored underline (and automatically stripping pasted dark-mode background junk).
+- **NotebookLM / Dark-Mode Paste Immunity for AI Zing & Digest:**
+  - Added chroma + opacity detection (`isSemanticManualColor`) inside ProseMirror Zing protection and `extractTaxonomyDigest()` so notes pasted from dark-mode apps (e.g., NotebookLM opaque gray/charcoal spans) are highlighted cleanly by AI Zing instead of returning `0` spans.
+- **Ctrl+A / Tall Selection Docking & In-Place Zing Status Notices:**
+  - Added viewport-aware `Ctrl+A` / tall-selection docking with a hard bounding-box collision guard so the Manual Bar (docked top) and Zing Bar (docked bottom) never overlap even on Select All or resized windows with empty space below the text.
+  - Moved `"⚠️ AI found 0 verifiable spans"` / error notices out of the far bottom-right corner into an in-place amber pill directly at the Zing bar position.
+
 ## 1.6.0 — 2026-12-15
 
 - **Frosted-Glass Below-Selection AI Semantic Highlighting ("Zing!") Strip + Live Style Sample Preview Card (Passive Bridge to `Taxonomy PDF Triage v1.8.0+`, Zero Hard Dependency):**

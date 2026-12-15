@@ -77,6 +77,7 @@ pref("extensions.taxonomy-notetaker.bar.showModeHighlight", true);
 pref("extensions.taxonomy-notetaker.bar.showModeUnderline", true);
 pref("extensions.taxonomy-notetaker.bar.showFormatMenu", true);
 pref("extensions.taxonomy-notetaker.bar.showClearButton", true);
+pref("extensions.taxonomy-notetaker.bar.showCardButton", true);
 pref("extensions.taxonomy-notetaker.bar.showPronounce", true);
 // "us" | "gb"
 pref("extensions.taxonomy-notetaker.pronunciation.accent", "us");
