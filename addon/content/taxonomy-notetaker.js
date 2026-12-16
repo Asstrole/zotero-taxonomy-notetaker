@@ -35,6 +35,7 @@
   const NOTICE_ID = `${NS}-inline-notice`;
   const MENU_CLASS = `${NS}-menu`;
   const TOOLS_ITEM_ID = `${NS}-tools-batch-item`;
+  const TOOLS_PLAYGROUND_ID = `${NS}-tools-playground-item`;
   const HEX_RE = /^#[0-9a-f]{6}$/i;
   const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -256,6 +257,7 @@
   let alive = false;
   let lastAppliedAction = null;
   let stickyPainterAction = null;
+  let sparkleTapTimes = [];
   let readerHandler = null;
   let readerToolbarHandler = null;
   let prefPaneID = null;
@@ -792,6 +794,10 @@
         const lbl = next === "background" ? "🖍 Highlight" : next === "underline" ? "U Colored Underline" : "A Text Color";
         showInlineNotice(doc, `Palette mode: ${lbl}`, 1400);
       }
+      return;
+    }
+    if (action.unlockAtelier) {
+      unlockAtelierThemes({ editor });
       return;
     }
     if (action.togglePainter) {
@@ -1412,6 +1418,15 @@
   }
   #${FONT_POP_ID} .${NS}-f-size button, #${FONT_POP_ID} .${NS}-f-foot button { border-color: rgba(255, 255, 255, 0.18); }
 }
+@keyframes ${NS}PrismaticShimmer {
+  0% { box-shadow: 0 0 0 1.5px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.55); border-color: #38bdf8; }
+  35% { box-shadow: 0 0 0 2px #e879f9, 0 0 24px rgba(232, 121, 249, 0.65); border-color: #e879f9; }
+  70% { box-shadow: 0 0 0 2px #facc15, 0 0 24px rgba(250, 204, 21, 0.6); border-color: #facc15; }
+  100% { box-shadow: 0 0 0 1.5px #34d399, 0 0 14px rgba(52, 211, 153, 0.45); border-color: #34d399; }
+}
+.${NS}-prismatic-shimmer { animation: ${NS}PrismaticShimmer 1.5s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+.${NS}-sparkle-glyph { display: inline-block; cursor: pointer; transition: transform 0.12s ease; }
+.${NS}-sparkle-glyph:hover { transform: scale(1.2) rotate(8deg); }
 `;
     return prose + typography + underlineCSS + boxCSS + uiCSS;
   }
@@ -2408,8 +2423,16 @@
         const pill = doc.createElement("button");
         pill.type = "button";
         pill.className = `${NS}-ai-zing`;
-        pill.textContent = "✨ AI Zing ▾";
-        pill.title = "Open AI Semantic Highlighting controls";
+        const sp = doc.createElement("span");
+        sp.className = `${NS}-sparkle-glyph`;
+        sp.textContent = "✨";
+        sp.addEventListener("click", (ev) => {
+          if (recordSparkleClick({ editor, targetEl: aiBar })) {
+            stop(ev);
+          }
+        });
+        pill.append(sp, doc.createTextNode(" AI Zing ▾"));
+        pill.title = "Open AI Semantic Highlighting controls (or rapid-click ✨ 5× for Atelier themes)";
         const expand = (e) => {
           if (e) stop(e);
           aiExpanded = true;
@@ -2442,7 +2465,22 @@
       const zingBtn = doc.createElement("button");
       zingBtn.type = "button";
       zingBtn.className = `${NS}-ai-zing`;
-      zingBtn.textContent = "✨ Zing";
+      const zSp = doc.createElement("span");
+      zSp.className = `${NS}-sparkle-glyph`;
+      zSp.textContent = "✨";
+      zSp.addEventListener("click", (ev) => {
+        stop(ev);
+        const unlockedNow = recordSparkleClick({ editor, targetEl: aiBar });
+        if (!unlockedNow && sparkleTapTimes.length === 1) {
+          win.setTimeout(() => {
+            if (sparkleTapTimes.length === 1 && !isDead(win)) {
+              sparkleTapTimes = [];
+              executeBarZing();
+            }
+          }, 340);
+        }
+      });
+      zingBtn.append(zSp, doc.createTextNode(" Zing"));
       zingBtn.title = `AI semantic-highlight selection verbatim (${curStyle.label} · ${curDensity.label}${st?.model ? ` · ${st.model}` : ""})`;
       zingBtn.addEventListener("click", (e) => { stop(e); executeBarZing(); });
       aiBar.appendChild(zingBtn);
@@ -3067,6 +3105,7 @@
     if (!e.shiftKey && e.code === "KeyP") return { openPalette: true };
     if (!e.shiftKey && e.code === "KeyR") return { repeat: true };
     if (e.shiftKey && e.code === "KeyR") return { togglePainter: true };
+    if (e.shiftKey && e.code === "KeyE") return { unlockAtelier: true };
     if (!e.shiftKey && e.code === "KeyM") return { cycleMode: true };
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || "");
     if (!m) return null;
@@ -5953,7 +5992,10 @@
         }
       }
     } else if (scope === "collection" && zp) {
-      const coll = zp.getSelectedCollection && zp.getSelectedCollection();
+      const coll =
+        typeof zp.getSelectedCollections === "function"
+          ? zp.getSelectedCollections()?.[0] || null
+          : zp.getSelectedCollection && zp.getSelectedCollection();
       if (coll) {
         const items = coll.getChildItems(false, false) || [];
         for (const it of items) {
@@ -6101,6 +6143,157 @@
     return { scannedNotes: notes.length, updatedNotes, totalChanges, perNoteCleared: perNoteChanged };
   }
 
+  // ── v1.10.0 Suite Health, Atelier Unlock Shimmer & 60-Second Live Playground ──
+  function isAtelierUnlocked() {
+    try {
+      if (getPref("atelier.unlocked") === true) return true;
+      if (Zotero.Prefs.get("extensions.taxonomy-triage.atelier.unlocked", true) === true) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function unlockAtelierThemes({ editor = null, targetEl = null, silent = false } = {}) {
+    const wasUnlocked = isAtelierUnlocked();
+    setPref("atelier.unlocked", true);
+    setPref("atelier.showThemes", true);
+    try {
+      Zotero.Prefs.set("extensions.taxonomy-triage.atelier.unlocked", true, true);
+      Zotero.Prefs.set("extensions.taxonomy-triage.atelier.showThemes", true, true);
+      Zotero.TaxonomyTriage?.api?.unlockAtelierThemes?.({ silent: true });
+    } catch (_) {}
+
+    const doc = editor?._iframeWindow?.document;
+    const barEl = targetEl || (doc && !isDead(doc) ? (doc.getElementById(AI_BAR_ID)?.classList.contains(`${NS}-visible`) ? doc.getElementById(AI_BAR_ID) : doc.getElementById(BAR_ID)) : null);
+    if (barEl && barEl.classList) {
+      barEl.classList.add(`${NS}-visible`);
+      barEl.classList.remove(`${NS}-prismatic-shimmer`);
+      void barEl.offsetWidth;
+      barEl.classList.add(`${NS}-prismatic-shimmer`);
+      editor?._iframeWindow?.setTimeout?.(() => {
+        if (!isDead(barEl)) barEl.classList.remove(`${NS}-prismatic-shimmer`);
+      }, 1550);
+    }
+    if (!silent && doc && !isDead(doc)) {
+      showInlineNotice(
+        doc,
+        wasUnlocked
+          ? "✨ Epoché! 4 Atelier Collector Themes active (Cyanotype · Parchment · Bauhaus · Synthwave)."
+          : "✨ Epoché! Unlocked 4 Atelier Collector Visual Book Themes across the Researcher Suite!",
+        3600
+      );
+    }
+    return true;
+  }
+
+  function recordSparkleClick(opts = {}) {
+    const now = Date.now();
+    sparkleTapTimes = sparkleTapTimes.filter((t) => now - t <= 2200);
+    sparkleTapTimes.push(now);
+    if (sparkleTapTimes.length >= 5) {
+      sparkleTapTimes = [];
+      unlockAtelierThemes(opts);
+      return true;
+    }
+    return false;
+  }
+
+  function getSuiteHealthStatus() {
+    const bridge = getTriageBridge();
+    const st = bridge?.getNoteCodingStatus?.() || null;
+    const vault = String(getPref("obsidian.vault") || Zotero.Prefs.get("extensions.taxonomy-triage.obsidian.vault", true) || "").trim();
+    const companions = [
+      {
+        id: "bridge",
+        label: "Obsidian Bridge",
+        active: Boolean(vault),
+        version: "",
+        tooltip: vault ? `Configured Obsidian vault: "${vault}"` : "Optional: configure your Obsidian vault name below for 1-click Zotero ⇄ Obsidian launch",
+      },
+      {
+        id: "notetaker",
+        label: "Note-Taker",
+        active: true,
+        version: addonVersion || "1.10.0",
+        tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
+      },
+      {
+        id: "triage",
+        label: "PDF Triage",
+        active: Boolean(Zotero.TaxonomyTriage?.api),
+        version: Zotero.TaxonomyTriage?.version || st?.version || "",
+        tooltip: Zotero.TaxonomyTriage?.api
+          ? "Taxonomy PDF Triage active (AI Zing, PDF Triage & SVG/PDF Visual Books ready)"
+          : "Optional: install Taxonomy PDF Triage for verbatim PDF auto-highlighting, ✨ Zing & SVG/PDF Visual Books",
+      },
+    ];
+    const providerSummary = st
+      ? `${st.provider} (${st.model})`
+      : "Offline / Manual Mode (install Taxonomy PDF Triage for BYOK / Local Ollama AI)";
+    return {
+      companions,
+      providerSummary,
+      atelierUnlocked: isAtelierUnlocked(),
+    };
+  }
+
+  function syncPaletteAcrossSuite() {
+    const tApi = Zotero.TaxonomyTriage?.api;
+    if (tApi?.syncPaletteFromNoteTaker) {
+      tApi.syncPaletteFromNoteTaker();
+      return true;
+    }
+    return false;
+  }
+
+  function buildPlaygroundNoteHTML() {
+    const h4 = slotInfo("4").hex.toLowerCase();
+    const h5 = slotInfo("5").hex.toLowerCase();
+    const h2 = slotInfo("2").hex.toLowerCase();
+    const h7 = slotInfo("7").hex.toLowerCase();
+    return [
+      "<h1>🧪 60-Second Researcher Suite Playground (CC-BY 4.0 Sandbox)</h1>",
+      "<blockquote>",
+      "<p><strong>Try Every Feature Right Here in 60 Seconds (Zero Downloads Required):</strong></p>",
+      "<ol>",
+      "<li><p><strong>10s — Manual Palette (Alt+1..9):</strong> Select any sentence in <em>Section 1</em> below to pop up the floating 9-color palette (or press <code>Alt+6</code> for Methods, <code>Alt+4</code> for Findings, <code>Alt+7</code> for Gaps).</p></li>",
+      "<li><p><strong>25s — AI Semantic Zing (✨ Zing):</strong> Select <em>Section 2</em> (60+ chars) to surface the frosted-glass <strong>✨ Zing</strong> strip below your selection (when Taxonomy PDF Triage is installed).</p></li>",
+      "<li><p><strong>40s — Summary Card (📊):</strong> Click the <strong>📊</strong> button on the floating palette to compile Section 3's pre-coded highlights into a structured summary block immediately!</p></li>",
+      "<li><p><strong>55s — Atelier Easter Egg (Epoché!):</strong> Press <strong>Alt+Shift+E</strong> (or rapid-click the <strong>✨</strong> sparkle icon 5×) to shimmer-unlock the 4 museum-grade <strong>Atelier Visual Book Themes</strong>.</p></li>",
+      "</ol>",
+      "</blockquote>",
+      "<h2>1. Methods &amp; Deployment Scope (Select text here to test Alt+1..9)</h2>",
+      "<p>Across fourteen consecutive months, eighteen solar-powered microclimate sensor nodes were co-deployed with public branch libraries and neighborhood cooling coalitions across three dense transit corridors (N = 18 stations, 5-minute sampling intervals) [p. 14]. Calibration audits paired low-cost aspirated thermistors against reference meteorological stations while resident stewards logged canopy shade, pavement albedo, and evening plaza occupancy in shared field ledgers [p. 15].</p>",
+      "<h2>2. Empirical Cooling &amp; Governance Dynamics (Select this paragraph to test ✨ Zing)</h2>",
+      "<p>Block-level street-tree corridors combined with permeable courtyard surfacing reduced nocturnal ambient temperatures by a mean of 2.4 °C compared with adjacent unshaded arterial blocks during four July heat-advisory waves (95% CI: 1.9–2.8 °C) [p. 19]. Crucially, sensor stations co-maintained by library youth fellows and tenant associations achieved 96.4% continuous data uptime, outperforming contractor-only municipal kiosks by twenty-two percentage points [p. 21].</p>",
+      "<h2>3. Pre-Coded Synthesis Paragraph (Ready for 📊 Summary Card &amp; 🔍 Digest!)</h2>",
+      `<p><span style="background-color: ${h5}80">Civic microclimate commons treat environmental sensing not merely as passive telemetry, but as accountable public infrastructure linking neighborhood observation to municipal adaptation budgets</span> [p. 22]. <span style="background-color: ${h4}80">Neighborhoods that paired open telemetry dashboards with quarterly cooling-charter hearings secured three times as many shade-corridor retrofits within a single budget cycle</span> [p. 23]. <span style="background-color: ${h2}80">However, short-term grant horizons and fragmented liability rules around sidewalk hardware repeatedly delayed sensor mounting on privately owned commercial facades</span> [p. 24]. <span style="background-color: ${h7}80">Future longitudinal studies should examine whether participatory thermal mapping sustains municipal maintenance funding across multi-year administrative transitions</span> [p. 26].</p>`,
+    ].join("");
+  }
+
+  async function launchLivePlaygroundNote(parentWin = null) {
+    const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane || null;
+    const libID =
+      (zp && typeof zp.getSelectedLibraryIDs === "function"
+        ? zp.getSelectedLibraryIDs()?.[0]
+        : zp?.getSelectedLibraryID?.()) || Zotero.Libraries.userLibraryID;
+    const col =
+      (zp && typeof zp.getSelectedCollections === "function"
+        ? zp.getSelectedCollections()?.[0]
+        : zp?.getSelectedCollection?.()) || null;
+    const note = new Zotero.Item("note");
+    note.libraryID = libID;
+    note.setNote(buildPlaygroundNoteHTML());
+    note.addTag("#taxonomy-playground");
+    if (col && col.libraryID === libID) {
+      note.setCollections([col.id]);
+    }
+    await note.saveTx();
+    try {
+      await zp?.selectItem?.(note.id);
+    } catch (_) {}
+    return { id: note.id, key: note.key, title: "🧪 60-Second Researcher Suite Playground" };
+  }
+
   // ── Tools menu shortcut on main Zotero window ──────────────────────────────
   function addToolsMenuItem(win) {
     if (isDead(win) || !win.document) return;
@@ -6121,11 +6314,20 @@
       }
     });
     popup.appendChild(mi);
+
+    const miPlay = doc.createXULElement("menuitem");
+    miPlay.id = TOOLS_PLAYGROUND_ID;
+    miPlay.setAttribute("label", "🧪 Taxonomy Note-Taker: Try 60-Second Live Playground Note");
+    miPlay.addEventListener("command", () => {
+      launchLivePlaygroundNote(win).catch(logError);
+    });
+    popup.appendChild(miPlay);
   }
 
   function removeToolsMenuItem(win) {
     if (isDead(win) || !win.document) return;
     win.document.getElementById(TOOLS_ITEM_ID)?.remove();
+    win.document.getElementById(TOOLS_PLAYGROUND_ID)?.remove();
   }
 
   // ── Library Item Tree Context Menu (zotero-itemmenu) ───────────────────────
@@ -6499,6 +6701,13 @@
       undoProseMirrorZingRanges,
       runAiZingOnEditor,
       handleAiSpanAction,
+      isAtelierUnlocked,
+      unlockAtelierThemes,
+      recordSparkleClick,
+      getSuiteHealthStatus,
+      syncPaletteAcrossSuite,
+      buildPlaygroundNoteHTML,
+      launchLivePlaygroundNote,
       toggleStickyPainter(editor) {
         runAction(editor, { togglePainter: true });
         return Boolean(stickyPainterAction);

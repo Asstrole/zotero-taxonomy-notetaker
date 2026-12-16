@@ -8,6 +8,7 @@ window.TaxonomyNotetakerPrefs = {
 
   init() {
     try {
+      this.initSuiteStrip();
       this.showDetectedLibraryID();
       this.showAiBridgeStatus();
       this.initFontSelector();
@@ -456,5 +457,123 @@ window.TaxonomyNotetakerPrefs = {
     Zotero.Prefs.clear(`${this.PREF}background.alpha`, true);
     Zotero.Prefs.clear(`${this.PREF}underline.thickness`, true);
     this.setPaletteStatus("Palette reset to defaults.");
+  },
+
+  initSuiteStrip() {
+    const NS = "http://www.w3.org/1999/xhtml";
+    const api = Zotero.TaxonomyNotetaker?.api;
+    const strip = document.getElementById("tnt-suite-strip");
+    const badgesEl = document.getElementById("tnt-suite-badges");
+    const byokEl = document.getElementById("tnt-suite-byok");
+    const atelierRow = document.getElementById("tnt-atelier-pref-row");
+    const statusEl = document.getElementById("tnt-suite-status");
+
+    const setSuiteMsg = (msg) => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.style.display = msg ? "block" : "none";
+    };
+
+    const refreshSuiteUI = () => {
+      const st = api?.getSuiteHealthStatus ? api.getSuiteHealthStatus() : null;
+      if (badgesEl && st) {
+        while (badgesEl.firstChild) badgesEl.removeChild(badgesEl.firstChild);
+        for (const c of st.companions) {
+          const sp = document.createElementNS(NS, "span");
+          sp.className = "tnt-suite-pill" + (c.active ? " is-on" : "");
+          sp.textContent = `${c.active ? "🟢" : "⚪"} ${c.label}${c.version ? ` v${c.version}` : ""}`;
+          sp.title = c.tooltip || "";
+          badgesEl.appendChild(sp);
+        }
+      }
+      if (byokEl && st) {
+        byokEl.textContent = `🔑 Shared AI Provider: ${st.providerSummary}${st.atelierUnlocked ? " · 🎨 4 Atelier Collector Themes Unlocked" : ""}`;
+      }
+      if (atelierRow) {
+        atelierRow.hidden = !(st && st.atelierUnlocked);
+      }
+    };
+    refreshSuiteUI();
+
+    const sparkle = document.getElementById("tnt-suite-sparkle");
+    if (sparkle && !sparkle._tntBound) {
+      sparkle._tntBound = true;
+      sparkle.addEventListener("click", () => {
+        if (api?.recordSparkleClick?.()) {
+          if (strip) {
+            strip.classList.remove("is-shimmer");
+            void strip.offsetWidth;
+            strip.classList.add("is-shimmer");
+            setTimeout(() => strip.classList.remove("is-shimmer"), 1550);
+          }
+          refreshSuiteUI();
+          setSuiteMsg("✨ Epoché! Unlocked all 4 Atelier Collector Visual Book Themes across Zotero Note-Taker & Taxonomy PDF Triage.");
+        }
+      });
+    }
+
+    const playBtn = document.getElementById("tnt-launch-playground");
+    if (playBtn && !playBtn._tntBound) {
+      playBtn._tntBound = true;
+      playBtn.addEventListener("command", async () => {
+        try {
+          const res = await api?.launchLivePlaygroundNote?.(window);
+          if (res) {
+            setSuiteMsg(`🧪 Created & selected "${res.title}" (${res.key}) in Zotero — select text inside it to test Alt+1..9, ✨ Zing, or 📊 Summary Card!`);
+          }
+        } catch (e) {
+          Zotero.logError(e);
+          setSuiteMsg(`Playground creation failed: ${e.message || e}`);
+        }
+      });
+    }
+
+    const qsBtn = document.getElementById("tnt-quick-start");
+    if (qsBtn && !qsBtn._tntBound) {
+      qsBtn._tntBound = true;
+      qsBtn.addEventListener("command", () => {
+        const launchNow = Services.prompt.confirm(
+          window,
+          "Taxonomy Note-Taker — 60-Second Quick Start",
+          "1. Manual Palette (Alt+1..9): Select any phrase in a Zotero Note to pop up the 9-color floating bar (Text · Highlight · Colored Underline).\n\n" +
+            "2. AI Semantic Zing (✨ Zing): Select any 60+ char paragraph when Taxonomy PDF Triage is installed to code verbatim with 4 layered recipes.\n\n" +
+            "3. Visual Summary Cards (📊): Click 📊 on the floating bar to insert a compact SVG Summary Card or colored HTML summary boxes.\n\n" +
+            "4. Collector Easter Egg (Epoché!): Press Alt+Shift+E (or rapid-click ✨ 5×) to unlock 4 Atelier Collector Visual Book Themes.\n\n" +
+            "Create and open the interactive CC-BY 60-Second Live Playground Note right now?"
+        );
+        if (launchNow) {
+          api?.launchLivePlaygroundNote?.(window).then((res) => {
+            if (res) setSuiteMsg(`🧪 Opened 60-Second Live Playground Note (${res.key}).`);
+          });
+        }
+      });
+    }
+
+    const syncBtn = document.getElementById("tnt-sync-suite-palette");
+    if (syncBtn && !syncBtn._tntBound) {
+      syncBtn._tntBound = true;
+      syncBtn.addEventListener("command", () => {
+        const ok = api?.syncPaletteAcrossSuite?.();
+        refreshSuiteUI();
+        setSuiteMsg(
+          ok
+            ? "✅ Synced live 9-slot Note-Taker palette immediately to Taxonomy PDF Triage."
+            : "Saved Note-Taker palette. Install/enable Taxonomy PDF Triage to share your live palette across AI PDF & Note Triage."
+        );
+      });
+    }
+
+    const showAtelierCb = document.getElementById("tnt-show-atelier");
+    if (showAtelierCb && !showAtelierCb._tntBound) {
+      showAtelierCb._tntBound = true;
+      showAtelierCb.addEventListener("command", () => {
+        setTimeout(() => {
+          const val = Zotero.Prefs.get(this.PREF + "atelier.showThemes", true) !== false;
+          try {
+            Zotero.Prefs.set("extensions.taxonomy-triage.atelier.showThemes", val, true);
+          } catch (_) {}
+        }, 20);
+      });
+    }
   },
 };

@@ -99,6 +99,8 @@ pref("extensions.taxonomy-notetaker.ai.layeredMode", "same-color");
 pref("extensions.taxonomy-notetaker.ai.density", "balanced");
 pref("extensions.taxonomy-notetaker.ai.showStylePreview", true);
 pref("extensions.taxonomy-notetaker.ai.permitLayering", false);
+pref("extensions.taxonomy-notetaker.atelier.unlocked", false);
+pref("extensions.taxonomy-notetaker.atelier.showThemes", true);
 
 // ── Obsidian bridge ────────────────────────────────────────────────────────
 pref("extensions.taxonomy-notetaker.obsidian.vault", "");

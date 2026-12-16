@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 · 2026-12-16
+
+- **Unified Researcher Suite Health Strip & Cross-Suite Palette Sync (`preferences.xhtml`):**
+  - Added a passive Zotero companion status strip (`Note-Taker · PDF Triage · Obsidian Bridge`) with shared BYOK / Local Ollama provider summary and 1-click **`🔄 Sync Palette Across Suite`** synchronizing all 9 semantic color slots with `Zotero Taxonomy PDF Triage`.
+- **In-App 60-Second Zero-Download Live Playground (`🧪`) & `? Quick Start`:**
+  - Added **`🧪 Try 60-Second Live Playground`** in Settings, `? Quick Start`, and `Tools -> Taxonomy Note-Taker: 🧪 Launch 60-Second Live Playground Note`, creating and selecting a self-contained CC-BY 4.0 Zotero sample note (`#taxonomy-playground`) pre-loaded with 3 academic paragraphs for instant hands-on testing of `Alt+1..9`, `✨ Zing`, and `📊 Insert Taxonomy Card`.
+- **Atelier Collector Themes Easter Egg (*Epoché!*):**
+  - Rapid 5× click on the **`✨`** sparkle button in Settings or pressing **`Alt+Shift+E`** triggers a 1.5s prismatic shimmer and permanently unlocks the 4 collector **Atelier Visual Book Themes** (*1890s Blueprint Cyanotype*, *Illuminated Manuscript Parchment*, *Swiss Bauhaus Grid*, and *Obsidian Synthwave*) synced via `extensions.taxonomy-notetaker.atelier.*` & `extensions.taxonomy-triage.atelier.*`.
+- **Visual Documentation Upgrade:**
+  - Added `docs/suite-architecture-onboarding.svg` and 60-second onboarding documentation to `README.md`.
+
 ## 1.9.0 — 2026-12-16
 
 - **Universal True-Color Circular Dot Standard (Zero Flower / Mismatched Color Emojis):**
