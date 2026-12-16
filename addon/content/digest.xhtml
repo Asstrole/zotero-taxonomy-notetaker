@@ -1,0 +1,36 @@
+<window id="tnt-digest-window"
+        title="Interactive Taxonomy Digest — Taxonomy Note-Taker"
+        onload="window.TaxonomyNotetakerDigest &amp;&amp; window.TaxonomyNotetakerDigest.init()"
+        xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        xmlns:html="http://www.w3.org/1999/xhtml">
+  <html:link rel="stylesheet" href="chrome://global/skin/global.css"/>
+  <html:link rel="stylesheet" href="chrome://taxonomy-notetaker/content/digest.css"/>
+  <html:div id="tnt-dig-root">
+    <html:div class="tnt-dig-header">
+      <html:div class="tnt-dig-title-row">
+        <html:h2 id="tnt-dig-heading">📊 Interactive Taxonomy Digest</html:h2>
+        <html:span id="tnt-dig-count" class="tnt-dig-count-pill">0 passages</html:span>
+      </html:div>
+      <html:div id="tnt-dig-sources" class="tnt-dig-sources" hidden="true"></html:div>
+      <html:div class="tnt-dig-search-row">
+        <html:input id="tnt-dig-search" type="search" placeholder="Filter coded passages by keyword… (j/k navigate · 1–9 slot · Enter jump · c copy)"/>
+        <html:button id="tnt-dig-clear-q" type="button" class="tnt-dig-mini-btn" title="Clear search filter">✕</html:button>
+      </html:div>
+      <html:div id="tnt-dig-pills" class="tnt-dig-pills"></html:div>
+    </html:div>
+
+    <html:div id="tnt-dig-status" class="tnt-dig-status" hidden="true"></html:div>
+    <html:div id="tnt-dig-list" class="tnt-dig-list" role="listbox"></html:div>
+
+    <html:div class="tnt-dig-footer">
+      <html:span class="tnt-dig-kbd-hint">Keys: j/k move · 1–9 filter slot · 0 all · Enter jump · c copy quote</html:span>
+      <html:div class="tnt-dig-actions">
+        <html:button id="tnt-dig-copy-md" type="button" class="tnt-dig-btn" title="Copy filtered coded passages as clean Markdown with true-color dots">📋 Copy Markdown</html:button>
+        <html:button id="tnt-dig-create-note" type="button" class="tnt-dig-btn tnt-dig-primary" title="Create a Zotero Summary Note grouped by semantic color category">📝 Create Summary Note</html:button>
+        <html:button id="tnt-dig-visual-board" type="button" class="tnt-dig-btn tnt-dig-accent" title="Generate an Offline Visual Board / Summary Card from the filtered passages">🎨 Offline Visual Board</html:button>
+        <html:button id="tnt-dig-close" type="button" class="tnt-dig-btn" title="Close Digest window (Escape)">Close</html:button>
+      </html:div>
+    </html:div>
+  </html:div>
+  <html:script src="chrome://taxonomy-notetaker/content/digest.js"></html:script>
+</window>

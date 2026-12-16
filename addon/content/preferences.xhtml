@@ -52,6 +52,13 @@
 
   <groupbox>
     <label><html:h2>Taxonomy palette (Text Color, Highlight &amp; Colored Underline)</html:h2></label>
+    <html:div class="tnt-row">
+      <label value="Palette preset:"/>
+      <html:select id="tnt-preset-select" class="tnt-select"></html:select>
+      <button id="tnt-preset-load" label="Load Preset"/>
+      <button id="tnt-preset-save" label="+ Save Current as Preset…"/>
+      <button id="tnt-preset-delete" label="Delete Custom"/>
+    </html:div>
     <html:div class="tnt-hint">Uncheck <html:strong>Show</html:strong> on any color to hide it from the floating bar and right-click menus for a compact truncated palette (existing passages remain recognized in Taxonomy Digest &amp; Batch Update). Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+R</html:code> repeats your last color/highlight/underline; <html:code>Alt+M</html:code> cycles palette mode; <html:code>Alt+0</html:code> clears all three; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
     <html:table>
       <html:thead>

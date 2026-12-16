@@ -11,6 +11,7 @@ window.TaxonomyNotetakerPrefs = {
       this.showDetectedLibraryID();
       this.showAiBridgeStatus();
       this.initFontSelector();
+      this.initPalettePresets();
       this.initBatchTools();
 
       const reset = document.getElementById("tnt-reset-palette");
@@ -43,6 +44,66 @@ window.TaxonomyNotetakerPrefs = {
       }
     } catch (e) {
       Zotero.logError(e);
+    }
+  },
+
+  initPalettePresets() {
+    const sel = document.getElementById("tnt-preset-select");
+    const loadBtn = document.getElementById("tnt-preset-load");
+    const saveBtn = document.getElementById("tnt-preset-save");
+    const delBtn = document.getElementById("tnt-preset-delete");
+    if (!sel || sel._tntBound) return;
+    sel._tntBound = true;
+
+    const refreshSelect = () => {
+      const api = Zotero.TaxonomyNotetaker?.api;
+      const presets = api?.getAllPalettePresets ? api.getAllPalettePresets() : {};
+      const active = String(Zotero.Prefs.get(this.PREF + "palette.activePreset", true) || "full-9");
+      while (sel.firstChild) sel.removeChild(sel.firstChild);
+      for (const p of Object.values(presets)) {
+        const opt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
+        opt.value = p.id;
+        opt.textContent = p.builtin ? p.name : `★ ${p.name}`;
+        sel.appendChild(opt);
+      }
+      if (presets[active]) sel.value = active;
+    };
+    refreshSelect();
+
+    if (loadBtn) {
+      loadBtn.addEventListener("command", () => {
+        const api = Zotero.TaxonomyNotetaker?.api;
+        const id = sel.value;
+        if (api?.loadPalettePreset?.(id)) {
+          this.refreshColorInputsFromPrefs?.();
+          this.setPaletteStatus?.(`Loaded palette preset "${sel.options[sel.selectedIndex]?.textContent || id}".`);
+        }
+      });
+    }
+    if (saveBtn) {
+      saveBtn.addEventListener("command", () => {
+        const api = Zotero.TaxonomyNotetaker?.api;
+        if (!api?.saveCurrentAsPalettePreset) return;
+        const input = { value: "" };
+        const ok = Services.prompt.prompt(window, "Save Palette Preset", "Enter a name for this palette preset:", input, null, {});
+        if (!ok || !String(input.value || "").trim()) return;
+        const saved = api.saveCurrentAsPalettePreset(input.value.trim());
+        refreshSelect();
+        sel.value = saved.id;
+        this.setPaletteStatus?.(`Saved custom palette preset "${saved.name}".`);
+      });
+    }
+    if (delBtn) {
+      delBtn.addEventListener("command", () => {
+        const api = Zotero.TaxonomyNotetaker?.api;
+        const id = sel.value;
+        if (api?.deletePalettePreset?.(id)) {
+          refreshSelect();
+          this.setPaletteStatus?.("Deleted custom palette preset.");
+        } else {
+          this.setPaletteStatus?.("Built-in presets cannot be deleted.");
+        }
+      });
     }
   },
 
@@ -367,6 +428,22 @@ window.TaxonomyNotetakerPrefs = {
     } catch (e) {
       Zotero.logError(e);
       this.setPaletteStatus(`Import failed: ${e.message || e}`);
+    }
+  },
+
+  refreshColorInputsFromPrefs() {
+    for (const s of this.SLOTS) {
+      const cb = document.getElementById(`tnt-show-${s}`);
+      if (cb) cb.checked = Zotero.Prefs.get(`${this.PREF}color.${s}.enabled`, true) !== false;
+      const col = document.getElementById(`tnt-color-${s}`);
+      const hex = String(Zotero.Prefs.get(`${this.PREF}color.${s}.hex`, true) || "");
+      if (col && /^#[0-9a-f]{6}$/i.test(hex)) col.value = hex.toLowerCase();
+      for (const el of document.querySelectorAll(`[preference="${this.PREF}color.${s}.name"]`)) {
+        el.value = String(Zotero.Prefs.get(`${this.PREF}color.${s}.name`, true) || "");
+      }
+      for (const el of document.querySelectorAll(`[preference="${this.PREF}color.${s}.label"]`)) {
+        el.value = String(Zotero.Prefs.get(`${this.PREF}color.${s}.label`, true) || "");
+      }
     }
   },
 

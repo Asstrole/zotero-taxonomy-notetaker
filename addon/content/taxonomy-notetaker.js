@@ -159,6 +159,20 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
+  function isNearWhiteHex(hex) {
+    const rgb = hexToRgbTuple(validHex(hex, "#888888"));
+    if (!rgb) return false;
+    return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.88;
+  }
+
+  function formatSlotDotHTML(hex, { includeClass = true } = {}) {
+    const norm = validHex(hex, "#888888");
+    if (includeClass && isNearWhiteHex(norm)) {
+      return `<span class="tnt-dot-glyph" style="color: ${norm};">●</span>`;
+    }
+    return `<span style="color: ${norm};">●</span>`;
+  }
+
   function dotDataURI(hex, kind) {
     let body;
     if (kind === "bg") {
@@ -241,6 +255,7 @@
   let patchedRegister = null;
   let alive = false;
   let lastAppliedAction = null;
+  let stickyPainterAction = null;
   let readerHandler = null;
   let readerToolbarHandler = null;
   let prefPaneID = null;
@@ -777,6 +792,21 @@
         const lbl = next === "background" ? "🖍 Highlight" : next === "underline" ? "U Colored Underline" : "A Text Color";
         showInlineNotice(doc, `Palette mode: ${lbl}`, 1400);
       }
+      return;
+    }
+    if (action.togglePainter) {
+      if (stickyPainterAction) {
+        stickyPainterAction = null;
+        updateAllPainterBadges();
+        if (doc && !isDead(doc)) showInlineNotice(doc, "Format Painter stopped.", 1400);
+        return;
+      }
+      if (!lastAppliedAction) {
+        if (doc && !isDead(doc)) showInlineNotice(doc, "Apply a taxonomy color first, then press Alt+Shift+R to lock Format Painter.", 2200);
+        return;
+      }
+      stickyPainterAction = Object.assign({}, lastAppliedAction);
+      updateAllPainterBadges();
       return;
     }
     if (action.repeat) {
@@ -1448,10 +1478,137 @@
     aiPreview.id = AI_PREVIEW_ID;
     aiPreview.setAttribute("role", "status");
 
+    const painterBadge = doc.createElement("div");
+    painterBadge.id = `${NS}-painter-badge`;
+    painterBadge.style.cssText =
+      "position:fixed;right:14px;bottom:14px;z-index:2147483645;display:none;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(24,28,36,0.94);color:#e2e8f0;border:1px solid #38bdf8;font:600 11.5px/1.2 -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.4);";
+
+    const syncPainterBadge = () => {
+      if (isDead(doc)) return;
+      while (painterBadge.firstChild) painterBadge.firstChild.remove();
+      if (!stickyPainterAction) {
+        painterBadge.style.display = "none";
+        return;
+      }
+      const info = slotInfo(stickyPainterAction.slot);
+      const modeLbl =
+        stickyPainterAction.kind === "bg"
+          ? "Highlight"
+          : stickyPainterAction.kind === "underline"
+          ? "Underline"
+          : "Text";
+      const dot = doc.createElement("span");
+      dot.style.cssText = `display:inline-block;width:9px;height:9px;border-radius:50%;background:${info.hex};border:1px solid rgba(255,255,255,0.45);`;
+      painterBadge.appendChild(dot);
+      const lbl = doc.createElement("span");
+      lbl.textContent = `🖌️ Painter: ${info.name} (${modeLbl}) · Esc / Alt+Shift+R`;
+      painterBadge.appendChild(lbl);
+      const stopBtn = doc.createElement("button");
+      stopBtn.type = "button";
+      stopBtn.textContent = "×";
+      stopBtn.style.cssText = "border:none;background:transparent;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 2px;";
+      stopBtn.addEventListener("click", () => {
+        stickyPainterAction = null;
+        updateAllPainterBadges();
+      });
+      painterBadge.appendChild(stopBtn);
+      painterBadge.style.display = "inline-flex";
+    };
+
+    // Human-in-the-Loop Hover Promotion Pill on [data-tnt-ai="1"] / [title^="[AI]"] Zing spans
+    const aiHoverPill = doc.createElement("div");
+    aiHoverPill.id = `${NS}-ai-hover-pill`;
+    aiHoverPill.style.cssText =
+      "position:fixed;z-index:2147483646;display:none;align-items:center;gap:4px;padding:4px 7px;border-radius:999px;background:rgba(24,28,36,0.95);color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);font:600 11px/1.2 -apple-system,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,0.45);";
+    let aiHoverHideTimer = null;
+    const hideAiHover = () => {
+      if (aiHoverHideTimer) {
+        win.clearTimeout(aiHoverHideTimer);
+        aiHoverHideTimer = null;
+      }
+      aiHoverPill.style.display = "none";
+    };
+    const showAiHover = (targetEl) => {
+      if (!targetEl || isDead(doc)) return;
+      if (aiHoverHideTimer) {
+        win.clearTimeout(aiHoverHideTimer);
+        aiHoverHideTimer = null;
+      }
+      const spanText = String(targetEl.textContent || "").trim();
+      if (!spanText) return;
+      const r = targetEl.getBoundingClientRect();
+      if (!r || (r.width === 0 && r.height === 0)) return;
+      while (aiHoverPill.firstChild) aiHoverPill.firstChild.remove();
+      const mkBtn = (txt, bg, border, tip, fn) => {
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.textContent = txt;
+        b.title = tip;
+        b.style.cssText = `padding:2px 7px;border-radius:999px;border:1px solid ${border};background:${bg};color:#f1f5f9;font:600 11px/1.25 -apple-system,sans-serif;cursor:pointer;`;
+        b.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          hideAiHover();
+          fn();
+        });
+        return b;
+      };
+      aiHoverPill.appendChild(
+        mkBtn("✓ Promote", "rgba(16,185,129,0.22)", "rgba(52,211,153,0.55)", "Promote to manual highlight (keeps color, removes [AI] tag)", () =>
+          handleAiSpanAction(editor, spanText, "promote")
+        )
+      );
+      const tray = doc.createElement("span");
+      tray.style.cssText = "display:none;align-items:center;gap:3px;padding:0 3px;";
+      for (const s of visibleNumericSlots()) {
+        const info = slotInfo(s);
+        const dot = doc.createElement("button");
+        dot.type = "button";
+        dot.title = `Re-slot to ${info.name}`;
+        dot.style.cssText = `width:12px;height:12px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,0.45);background:${info.hex};cursor:pointer;`;
+        dot.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          hideAiHover();
+          handleAiSpanAction(editor, spanText, "reslot", s);
+        });
+        tray.appendChild(dot);
+      }
+      aiHoverPill.appendChild(
+        mkBtn("🎨 Re-Slot", "transparent", "rgba(148,163,184,0.4)", "Re-assign this AI span to another taxonomy slot", () => {
+          tray.style.display = tray.style.display === "none" ? "inline-flex" : "none";
+          aiHoverPill.style.display = "inline-flex";
+        })
+      );
+      aiHoverPill.appendChild(tray);
+      aiHoverPill.appendChild(
+        mkBtn("× Dismiss", "rgba(239,68,68,0.18)", "rgba(248,113,113,0.5)", "Dismiss this AI span while preserving plain text", () =>
+          handleAiSpanAction(editor, spanText, "dismiss")
+        )
+      );
+      aiHoverPill.style.display = "inline-flex";
+      const pw = aiHoverPill.offsetWidth || 200;
+      const ph = aiHoverPill.offsetHeight || 26;
+      const left = Math.max(6, Math.min(win.innerWidth - pw - 6, r.left + r.width / 2 - pw / 2));
+      const top = r.top - ph - 6 > 6 ? r.top - ph - 6 : r.bottom + 6;
+      aiHoverPill.style.left = `${Math.round(left)}px`;
+      aiHoverPill.style.top = `${Math.round(top)}px`;
+    };
     const stop = (e) => {
       e.preventDefault();
       e.stopPropagation();
     };
+    aiHoverPill.addEventListener("mousedown", stop, true);
+    aiHoverPill.addEventListener("mouseenter", () => {
+      if (aiHoverHideTimer) {
+        win.clearTimeout(aiHoverHideTimer);
+        aiHoverHideTimer = null;
+      }
+    });
+    aiHoverPill.addEventListener("mouseleave", () => {
+      aiHoverHideTimer = win.setTimeout(hideAiHover, 200);
+    });
+
     bar.addEventListener("mousedown", stop, true);
     bar.addEventListener("mouseup", (e) => e.stopPropagation(), true);
     fmtPop.addEventListener("mousedown", stop, true);
@@ -2534,7 +2691,46 @@
             showAtCursor({ x: e.clientX, y: e.clientY });
             return;
           }
+          if (
+            e.button === 0 &&
+            stickyPainterAction &&
+            pm &&
+            pm.contains(e.target) &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.metaKey
+          ) {
+            const selStr = win.getSelection?.()?.toString?.() || "";
+            if (selStr.trim().length >= 1) {
+              runAction(editor, stickyPainterAction);
+              hide();
+              return;
+            }
+          }
           scheduleUpdate();
+        },
+        true,
+      ],
+      [
+        doc,
+        "mouseover",
+        (e) => {
+          const t = e.target?.closest?.('[data-tnt-ai="1"], [title^="[AI]"]');
+          if (t && doc.querySelector(".primary-editor")?.contains(t)) {
+            showAiHover(t);
+          }
+        },
+        true,
+      ],
+      [
+        doc,
+        "mouseout",
+        (e) => {
+          if (aiHoverPill.style.display === "none") return;
+          const rel = e.relatedTarget;
+          if (rel && (aiHoverPill.contains(rel) || rel.closest?.('[data-tnt-ai="1"], [title^="[AI]"]'))) return;
+          if (aiHoverHideTimer) win.clearTimeout(aiHoverHideTimer);
+          aiHoverHideTimer = win.setTimeout(hideAiHover, 240);
         },
         true,
       ],
@@ -2545,6 +2741,11 @@
           if (e.key === "Escape") {
             hide();
             hideAiBar({ force: true });
+            hideAiHover();
+            if (stickyPainterAction) {
+              stickyPainterAction = null;
+              updateAllPainterBadges();
+            }
           }
         },
         true,
@@ -2572,14 +2773,21 @@
     doc.body.appendChild(cardPop);
     doc.body.appendChild(aiBar);
     doc.body.appendChild(aiPreview);
+    doc.body.appendChild(painterBadge);
+    doc.body.appendChild(aiHoverPill);
+    syncPainterBadge();
     return {
       showAtCursor,
+      syncPainterBadge,
       invalidate() {
         rendered = false;
         hide();
       },
       destroy() {
         clearAiPreviewTimers();
+        hideAiHover();
+        painterBadge.remove();
+        aiHoverPill.remove();
         if (aiToastTimer) win.clearTimeout(aiToastTimer);
         try {
           Zotero.Prefs.unregisterObserver(prefObs);
@@ -2858,6 +3066,7 @@
     if (!e.altKey || e.ctrlKey || e.metaKey) return null;
     if (!e.shiftKey && e.code === "KeyP") return { openPalette: true };
     if (!e.shiftKey && e.code === "KeyR") return { repeat: true };
+    if (e.shiftKey && e.code === "KeyR") return { togglePainter: true };
     if (!e.shiftKey && e.code === "KeyM") return { cycleMode: true };
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || "");
     if (!m) return null;
@@ -2868,6 +3077,73 @@
     if (d === "0") return { clear: "bg" };
     if (BG_SHORTCUT_SLOTS.includes(d)) return { kind: "bg", slot: d };
     return null;
+  }
+
+  function updateAllPainterBadges() {
+    for (const rec of attached.values()) {
+      try {
+        rec.bar?.syncPainterBadge?.();
+      } catch (_) {}
+    }
+  }
+
+  async function handleAiSpanAction(editor, spanText, action, slotKey = null) {
+    const doc = editor?._iframeWindow?.document;
+    try {
+      await flushEditor(editor);
+      const item = editor?._item;
+      if (!item || typeof item.getNote !== "function") return false;
+      const rawHtml = String(item.getNote() || "");
+      const needle = String(spanText || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!needle) return false;
+      const hostWin = Zotero.getMainWindow();
+      const parser = new hostWin.DOMParser();
+      const parsed = parser.parseFromString(`<div id="__tnt_hitl">${rawHtml}</div>`, "text/html");
+      const root = parsed.getElementById("__tnt_hitl") || parsed.body;
+      let matchedEl = null;
+      for (const el of root.querySelectorAll('[data-tnt-ai="1"], [title^="[AI]"]')) {
+        const txt = String(el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (txt === needle || (needle.length >= 10 && txt.includes(needle))) {
+          matchedEl = el;
+          break;
+        }
+      }
+      if (!matchedEl) return false;
+      if (action === "promote") {
+        matchedEl.removeAttribute("data-tnt-ai");
+        const curTitle = String(matchedEl.getAttribute("title") || "");
+        if (/^\[AI\]/i.test(curTitle)) matchedEl.removeAttribute("title");
+      } else if (action === "reslot" && slotKey) {
+        const info = slotInfo(slotKey);
+        const tag = matchedEl.tagName.toLowerCase();
+        if (tag === "u") {
+          matchedEl.style.textDecorationColor = info.hex;
+        } else if (matchedEl.style.backgroundColor) {
+          matchedEl.style.backgroundColor = bgColor(info.hex);
+        } else {
+          matchedEl.style.color = info.hex;
+        }
+      } else if (action === "dismiss") {
+        const frag = parsed.createDocumentFragment();
+        while (matchedEl.firstChild) frag.appendChild(matchedEl.firstChild);
+        matchedEl.parentNode?.replaceChild(frag, matchedEl);
+      }
+      item.setNote(root.innerHTML);
+      await item.saveTx();
+      if (doc && !isDead(doc)) {
+        const msg =
+          action === "promote"
+            ? "✓ Promoted AI Zing span to manual highlight."
+            : action === "reslot"
+            ? `🎨 Re-slotted AI span to ${slotInfo(slotKey).name}.`
+            : "Dismissed AI Zing span.";
+        showInlineNotice(doc, msg, 2400);
+      }
+      return true;
+    } catch (e) {
+      logError(e);
+      return false;
+    }
   }
 
   // ── Obsidian bridge ────────────────────────────────────────────────────────
@@ -3461,6 +3737,44 @@
       )
     );
 
+    // Human-in-the-Loop AI Zing Span Controls (Promote / Re-Slot / Dismiss) if cursor/selection touches an AI span
+    if (editable) {
+      try {
+        const winSel = win.getSelection?.();
+        const anchorNode = winSel?.anchorNode;
+        const anchorEl = anchorNode && (anchorNode.nodeType === 1 ? anchorNode : anchorNode.parentElement);
+        const aiEl = anchorEl?.closest?.('[data-tnt-ai="1"], [title^="[AI]"]');
+        const aiText = String(aiEl?.textContent || "").trim();
+        if (aiEl && aiText) {
+          const hitlMenu = doc.createXULElement("menu");
+          hitlMenu.setAttribute("label", "✨ AI Zing Span Controls");
+          const hmp = doc.createXULElement("menupopup");
+          hmp.appendChild(
+            item("✓ Promote to Manual (Keep Color, Remove [AI])", "", null, () =>
+              handleAiSpanAction(editor, aiText, "promote")
+            )
+          );
+          hmp.appendChild(doc.createXULElement("menuseparator"));
+          for (const s of visibleNumericSlots()) {
+            const info = slotInfo(s);
+            hmp.appendChild(
+              item(`🎨 Re-Slot → ${info.name}`, "", dotDataURI(info.hex, "text"), () =>
+                handleAiSpanAction(editor, aiText, "reslot", s)
+              )
+            );
+          }
+          hmp.appendChild(doc.createXULElement("menuseparator"));
+          hmp.appendChild(
+            item("× Dismiss AI Span (Keep Plain Text)", "", null, () =>
+              handleAiSpanAction(editor, aiText, "dismiss")
+            )
+          );
+          hitlMenu.appendChild(hmp);
+          add(hitlMenu);
+        }
+      } catch (_) {}
+    }
+
     // Insert Taxonomy Card submenu (available with or without selection)
     if (editable) {
       const cardMenu = doc.createXULElement("menu");
@@ -3487,6 +3801,10 @@
     const digestMenu = doc.createXULElement("menu");
     digestMenu.setAttribute("label", "📊 Extract Taxonomy Digest");
     const dmp = doc.createXULElement("menupopup");
+    dmp.appendChild(
+      item("🔍 Open Interactive Taxonomy Digest…", "", null, () => openDigestFromEditor(editor))
+    );
+    dmp.appendChild(doc.createXULElement("menuseparator"));
     dmp.appendChild(
       item("📋 Copy Digest as Markdown (Grouped by Color)", "", null, () => copyDigestFromEditor(editor))
     );
@@ -3519,6 +3837,132 @@
     popupListeners.push([popup, handler]);
   }
 
+  // ── Multi-Profile Palette Presets (Portable via Codebook .md) ──────────────
+  const BUILTIN_PALETTE_PRESETS = {
+    "full-9": {
+      id: "full-9",
+      name: "Full 9-Slot (Scholarly Default)",
+      builtin: true,
+      slots: {
+        1: { hex: "#FFD400", name: "Yellow", label: "Noteworthy, Emphasis, Important, Directives", enabled: true },
+        2: { hex: "#F19837", name: "Orange", label: "Questions, Ethics, Conflict, Doubt, Ambiguity, Speculation", enabled: true },
+        3: { hex: "#FF6666", name: "Red", label: "Reserved, Consequential Emphasis, Imperatives", enabled: true },
+        4: { hex: "#5FB236", name: "Green", label: "Results, Findings, Assertions, Outcomes, Effects", enabled: true },
+        5: { hex: "#2EA8E5", name: "Blue", label: "Framework, Theories, Concepts, Variables, Terms", enabled: true },
+        6: { hex: "#9956BE", name: "Deep Violet", label: "Purpose, Methods, Procedures, Research Questions, Hypotheses", enabled: true },
+        7: { hex: "#E56EEE", name: "Bright Magenta", label: "Knowledge Gaps, Further Research", enabled: true },
+        8: { hex: "#7E8386", name: "Slate Gray", label: "Manavelins, Literature Abstracts, Archival Context", enabled: true },
+        9: { hex: "#FFFFFF", name: "Pure White", label: "Crisp White Standout Emphasis", enabled: true },
+        soft: { hex: "#B0B4BC", name: "Default Soft Gray", label: "Explicit Soft Gray", enabled: true },
+      },
+    },
+    "minimal-4": {
+      id: "minimal-4",
+      name: "Minimal 4-Slot (Fast Reading)",
+      builtin: true,
+      slots: {
+        1: { hex: "#FFD400", name: "Key Claims", label: "Central thesis, core claims, and directives", enabled: true },
+        2: { hex: "#F19837", name: "Orange", label: "Questions, Ethics, Conflict, Doubt", enabled: false },
+        3: { hex: "#FF6666", name: "Red", label: "Imperatives", enabled: false },
+        4: { hex: "#5FB236", name: "Findings", label: "Empirical results, evidence, and outcomes", enabled: true },
+        5: { hex: "#2EA8E5", name: "Concepts", label: "Theoretical frameworks, variables, and definitions", enabled: true },
+        6: { hex: "#9956BE", name: "Methods", label: "Design, sample, and analytical procedures", enabled: false },
+        7: { hex: "#E56EEE", name: "Open Gaps", label: "Knowledge gaps, limitations, and further research", enabled: true },
+        8: { hex: "#7E8386", name: "Slate Gray", label: "Archival Context", enabled: false },
+        9: { hex: "#FFFFFF", name: "Pure White", label: "Standout Emphasis", enabled: false },
+        soft: { hex: "#B0B4BC", name: "Default Soft Gray", label: "Explicit Soft Gray", enabled: false },
+      },
+    },
+    "qualitative": {
+      id: "qualitative",
+      name: "Qualitative Coding",
+      builtin: true,
+      slots: {
+        1: { hex: "#FFD400", name: "In Vivo Quote", label: "Participant voice, vivid phrasing, lived language", enabled: true },
+        2: { hex: "#F19837", name: "Tension & Friction", label: "Contradictions, ambivalence, moral dilemmas", enabled: true },
+        3: { hex: "#FF6666", name: "Affect & Power", label: "Strong emotion, boundary policing, institutional power", enabled: true },
+        4: { hex: "#5FB236", name: "Recurring Theme", label: "Convergent patterns and emergent empirical themes", enabled: true },
+        5: { hex: "#2EA8E5", name: "Conceptual Code", label: "Sensitizing constructs, theoretical links, definitions", enabled: true },
+        6: { hex: "#9956BE", name: "Context & Arc", label: "Setting, chronology, procedural background, turning points", enabled: true },
+        7: { hex: "#E56EEE", name: "Analytic Memo", label: "Open questions, negative cases, follow-up probes", enabled: true },
+        8: { hex: "#7E8386", name: "Metadata", label: "Speaker context, archival provenance, logistics", enabled: true },
+        9: { hex: "#FFFFFF", name: "Exemplar", label: "Headline quote for manuscript vignette", enabled: true },
+        soft: { hex: "#B0B4BC", name: "Default Soft Gray", label: "Explicit Soft Gray", enabled: true },
+      },
+    },
+    "peer-review": {
+      id: "peer-review",
+      name: "Peer Review (Referee)",
+      builtin: true,
+      slots: {
+        1: { hex: "#FFD400", name: "Strengths", label: "Original contributions, clear writing, strong framing", enabled: true },
+        2: { hex: "#F19837", name: "Minor Revisions", label: "Clarity fixes, citation additions, phrasing suggestions", enabled: true },
+        3: { hex: "#FF6666", name: "Major Concern", label: "Substantive flaw, overclaim, or must-fix validity issue", enabled: true },
+        4: { hex: "#5FB236", name: "Rigorous Evidence", label: "Well-supported empirical claims and transparent reporting", enabled: true },
+        5: { hex: "#2EA8E5", name: "Theory & Literature", label: "Conceptual definitions, missing literature, construct alignment", enabled: true },
+        6: { hex: "#9956BE", name: "Methods & Stats", label: "Design, sampling, analytic assumptions, reproducibility", enabled: true },
+        7: { hex: "#E56EEE", name: "Future Scope", label: "Out-of-scope extensions or limitation acknowledgments", enabled: false },
+        8: { hex: "#7E8386", name: "Formatting", label: "Tables, figures, typos, style checks", enabled: false },
+        9: { hex: "#FFFFFF", name: "Summary Note", label: "Key decision point for referee letter", enabled: false },
+        soft: { hex: "#B0B4BC", name: "Default Soft Gray", label: "Explicit Soft Gray", enabled: false },
+      },
+    },
+  };
+
+  function getCustomPalettePresets() {
+    try {
+      const parsed = JSON.parse(String(getPref("palette.presets") || "{}"));
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function getAllPalettePresets() {
+    const out = Object.assign({}, BUILTIN_PALETTE_PRESETS);
+    for (const [k, v] of Object.entries(getCustomPalettePresets())) {
+      if (v && typeof v === "object" && v.slots && !BUILTIN_PALETTE_PRESETS[k]) {
+        out[k] = Object.assign({ id: k, builtin: false }, v);
+      }
+    }
+    return out;
+  }
+
+  function loadPalettePreset(presetId) {
+    const all = getAllPalettePresets();
+    const preset = all[presetId];
+    if (!preset || !preset.slots) return false;
+    importPaletteJSON({ version: 1, slots: preset.slots });
+    setPref("palette.activePreset", String(presetId));
+    return true;
+  }
+
+  function saveCurrentAsPalettePreset(name) {
+    const clean = String(name || "").trim();
+    if (!clean) throw new Error("Preset name is required");
+    const slug =
+      "custom_" + clean.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) ||
+      `custom_${Date.now().toString(36)}`;
+    const custom = getCustomPalettePresets();
+    const exported = exportPaletteJSON();
+    custom[slug] = { id: slug, name: clean, builtin: false, slots: exported.slots };
+    setPref("palette.presets", JSON.stringify(custom));
+    setPref("palette.activePreset", slug);
+    return custom[slug];
+  }
+
+  function deletePalettePreset(presetId) {
+    if (!presetId || BUILTIN_PALETTE_PRESETS[presetId]) return false;
+    const custom = getCustomPalettePresets();
+    if (!custom[presetId]) return false;
+    delete custom[presetId];
+    setPref("palette.presets", JSON.stringify(custom));
+    if (String(getPref("palette.activePreset") || "") === presetId) {
+      setPref("palette.activePreset", "full-9");
+    }
+    return true;
+  }
+
   // ── Palette JSON Export / Import (100% compatible with Obsidian companion) ─
   function exportPaletteJSON() {
     const slots = {};
@@ -3526,7 +3970,7 @@
       const info = slotInfo(s);
       slots[s] = { hex: info.hex, name: info.name, label: info.label, enabled: info.enabled };
     }
-    return {
+    const out = {
       version: 1,
       prose: {
         enabled: !!getPref("prose.enabled"),
@@ -3537,6 +3981,11 @@
       underlineThickness: String(getPref("underline.thickness") || "2px").trim(),
       slots,
     };
+    const actPreset = String(getPref("palette.activePreset") || "").trim();
+    if (actPreset) out.activePreset = actPreset;
+    const customPresets = getCustomPalettePresets();
+    if (Object.keys(customPresets).length) out.presets = customPresets;
+    return out;
   }
 
   function importPaletteJSON(obj) {
@@ -3563,6 +4012,18 @@
           if (typeof inc.enabled === "boolean") setPref(`color.${s}.enabled`, inc.enabled);
         }
       }
+    }
+    if (obj.presets && typeof obj.presets === "object") {
+      const custom = getCustomPalettePresets();
+      for (const [k, v] of Object.entries(obj.presets)) {
+        if (v && typeof v === "object" && v.slots && !BUILTIN_PALETTE_PRESETS[k]) {
+          custom[k] = Object.assign({ id: k, name: v.name || k, builtin: false }, v);
+        }
+      }
+      setPref("palette.presets", JSON.stringify(custom));
+    }
+    if (typeof obj.activePreset === "string" && obj.activePreset.trim()) {
+      setPref("palette.activePreset", obj.activePreset.trim());
     }
     refreshAll();
     return exportPaletteJSON();
@@ -3604,9 +4065,8 @@
     for (const s of [...NUMERIC_SLOTS, "soft"]) {
       const info = slotInfo(s);
       const sc = s === "soft" ? "Alt+Shift+8" : `Alt+${s}`;
-      const emoji = SLOT_EMOJI[s] || "🎨";
       lines.push(
-        `| ${s} | \`${sc}\` | <span style="color: ${info.hex}">${emoji} **${escCell(info.name)}**</span> | \`${info.hex}\` | ${escCell(info.name)} | ${escCell(info.label)} | ${info.enabled ? "Yes" : "Hidden"} |`
+        `| ${s} | \`${sc}\` | ${formatSlotDotHTML(info.hex)} <span style="color: ${info.hex}">**${escCell(info.name)}**</span> | \`${info.hex}\` | ${escCell(info.name)} | ${escCell(info.label)} | ${info.enabled ? "Yes" : "Hidden"} |`
       );
     }
     lines.push(
@@ -3630,8 +4090,7 @@
     const rows = [...NUMERIC_SLOTS, "soft"].map((s) => {
       const info = slotInfo(s);
       const sc = s === "soft" ? "Alt+Shift+8" : `Alt+${s}`;
-      const emoji = SLOT_EMOJI[s] || "🎨";
-      return `<tr><td><code>${escHtmlCodebook(s)}</code></td><td><code>${escHtmlCodebook(sc)}</code></td><td><span style="color: ${info.hex}; font-weight: 700;">${emoji} ${escHtmlCodebook(info.name)}</span></td><td><code>${info.hex}</code></td><td>${escHtmlCodebook(info.label)}</td><td>${info.enabled ? "Yes" : "Hidden"}</td></tr>`;
+      return `<tr><td><code>${escHtmlCodebook(s)}</code></td><td><code>${escHtmlCodebook(sc)}</code></td><td>${formatSlotDotHTML(info.hex, { includeClass: false })} <span style="color: ${info.hex}; font-weight: 700;">${escHtmlCodebook(info.name)}</span></td><td><code>${info.hex}</code></td><td>${escHtmlCodebook(info.label)}</td><td>${info.enabled ? "Yes" : "Hidden"}</td></tr>`;
     });
     return [
       `<div data-schema-version="9">`,
@@ -3730,7 +4189,7 @@
         String(c || "")
           .replace(/<[^>]+>/g, "")
           .replace(/[*`]/g, "")
-          .replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\s]+/u, "")
+          .replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u25CF\u25CB\u25AA\u25AB\u2022\uFE0F\s]+/u, "")
           .trim();
       let name = "";
       let label = "";
@@ -3831,16 +4290,16 @@
 
   // ── Taxonomy Digest Extractor (Grouped by Semantic Color Category) ─────────
   const SLOT_EMOJI = {
-    1: "🟡",
-    2: "🟠",
-    3: "🔴",
-    4: "🟢",
-    5: "🔵",
-    6: "🟣",
-    7: "🌸",
-    8: "⚫",
-    9: "⚪",
-    soft: "🩶",
+    1: "●",
+    2: "●",
+    3: "●",
+    4: "●",
+    5: "●",
+    6: "●",
+    7: "●",
+    8: "●",
+    9: "●",
+    soft: "●",
   };
 
   function rgbDistance(hexA, hexB) {
@@ -3898,12 +4357,13 @@
     }
 
     for (const g of list) {
-      const head = `${g.emoji} ${g.name}${g.label ? ` — ${g.label}` : ""} (${g.items.length})`;
-      const hexLower = validHex(g.hex, "#888888").toLowerCase();
+      const normHex = validHex(g.hex, "#888888");
+      const headText = `${g.name}${g.label ? ` — ${g.label}` : ""} (${g.items.length})`;
+      const hexLower = normHex.toLowerCase();
       const bannerBg = (hexLower === "#ffffff" ? "#999999" : hexLower) + "30";
-      mdLines.push(`### ${head}`);
+      mdLines.push(`### ${formatSlotDotHTML(normHex)} ${headText}`);
       htmlParts.push(
-        `<blockquote><h2><span style="background-color: ${bannerBg}"><span style="color: ${validHex(g.hex, "#888888")}">${escapeHTMLText(head)}</span></span></h2><ul>`
+        `<blockquote><h2><span style="background-color: ${bannerBg}">${formatSlotDotHTML(normHex, { includeClass: false })} <span style="color: ${normHex}">${escapeHTMLText(headText)}</span></span></h2><ul>`
       );
       for (const it of g.items) {
         const mdSuffix =
@@ -3961,7 +4421,7 @@
     const record = (rawColor, kind, text, comment = "") => {
       const cleanText = String(text || "").replace(/\s+/g, " ").trim();
       const hex = normalizeColorToHex(rawColor);
-      if (!cleanText || !hex) return;
+      if (!cleanText || /^[\u25CF\u25CB\u25AA\u25AB\u2022]+$/.test(cleanText) || !hex) return;
       const slotKey = matchHexToSlotKey(hex);
       const info = slotKey ? slotInfo(slotKey) : null;
       const groupId = slotKey || `other:${hex}`;
@@ -3977,7 +4437,7 @@
         linkUrl: "",
         pageDisplay: "",
         hex: info ? info.hex : hex,
-        emoji: slotKey ? SLOT_EMOJI[slotKey] || "🎨" : "🎨",
+        emoji: slotKey ? SLOT_EMOJI[slotKey] || "●" : "●",
         name: info ? info.name : hex,
         label: info ? info.label : "Custom Color",
       });
@@ -4168,7 +4628,7 @@
         const info = slotKey ? slotInfo(slotKey) : null;
         const groupId = slotKey || (normHex ? `other:${normHex}` : "other:uncolored");
         const hex = info ? info.hex : normHex || "#888888";
-        const emoji = slotKey ? SLOT_EMOJI[slotKey] || "🎨" : "🎨";
+        const emoji = slotKey ? SLOT_EMOJI[slotKey] || "●" : "●";
         const name = info ? info.name : normHex || "Uncategorized";
         const label = info ? info.label : normHex ? "Custom Color" : "Uncolored Annotation";
 
@@ -4283,6 +4743,262 @@
       );
     }
     return { note, digest };
+  }
+
+  function groupDigestItems(items) {
+    const orderKeys = [...NUMERIC_SLOTS, "soft"];
+    const map = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it) continue;
+      if (!map.has(it.groupId)) {
+        map.set(it.groupId, {
+          groupId: it.groupId,
+          slotKey: it.slotKey,
+          emoji: it.emoji || "●",
+          name: it.name,
+          label: it.label,
+          hex: it.hex,
+          items: [],
+        });
+      }
+      map.get(it.groupId).items.push(it);
+    }
+    return [...map.values()].sort((a, b) => {
+      const ia = orderKeys.indexOf(a.groupId);
+      const ib = orderKeys.indexOf(b.groupId);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+  }
+
+  function scrollEditorToText(editor, needleText) {
+    try {
+      const core = getCore(editor);
+      const view = core?.view;
+      const needle = String(needleText || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
+      if (!view || !needle) return false;
+      const state = view.state;
+      let foundPos = -1;
+      state.doc.descendants((node, pos) => {
+        if (foundPos >= 0) return false;
+        if (node.isText && node.text) {
+          const idx = node.text.toLowerCase().indexOf(needle.slice(0, 32));
+          if (idx >= 0) {
+            foundPos = pos + idx;
+            return false;
+          }
+        }
+        return true;
+      });
+      if (foundPos < 0) return false;
+      const TS = state.selection.constructor;
+      const toPos = Math.min(state.doc.content.size, foundPos + Math.min(needle.length, 48));
+      const tr = state.tr.setSelection(TS.create(state.doc, foundPos, toPos)).scrollIntoView();
+      view.dispatch(tr);
+      view.focus();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function openDigestDialog({
+    win = null,
+    title = "",
+    noteItems = [],
+    pdfItems = [],
+    initialSource = "",
+    editor = null,
+    sourceItem = null,
+    pdfAttachments = [],
+    modal = false,
+  } = {}) {
+    const parentWin = win || Zotero.getMainWindow();
+    const copyStr = (s) => {
+      try {
+        Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(String(s || ""));
+      } catch (e) {
+        logError(e);
+      }
+    };
+    const io = {
+      title: String(title || "Taxonomy Digest"),
+      noteItems: Array.isArray(noteItems) ? noteItems : [],
+      pdfItems: Array.isArray(pdfItems) ? pdfItems : [],
+      initialSource: initialSource || (noteItems.length ? "note" : "pdf"),
+      onCopyText: (txt) => copyStr(txt),
+      onCopyMarkdown: (filtered, srcMode) => {
+        const groups = groupDigestItems(filtered);
+        const formatted = formatTaxonomySummary(groups, {
+          title,
+          headingPrefix: srcMode === "pdf" ? "Taxonomy Summary" : "Taxonomy Digest",
+          subtitle: srcMode === "pdf" ? "PDF Annotations" : "",
+        });
+        copyStr(formatted.markdown);
+      },
+      onCreateSummaryNote: async (filtered, srcMode) => {
+        const groups = groupDigestItems(filtered);
+        const formatted = formatTaxonomySummary(groups, {
+          title,
+          headingPrefix: srcMode === "pdf" ? "Taxonomy Summary" : "Taxonomy Digest",
+          subtitle: srcMode === "pdf" ? "PDF Annotations" : "",
+        });
+        const note = new Zotero.Item("note");
+        const baseItem = sourceItem || pdfAttachments[0] || null;
+        note.libraryID = baseItem?.libraryID || Zotero.Libraries.userLibraryID;
+        if (baseItem?.parentID) {
+          note.parentID = baseItem.parentID;
+        } else if (baseItem?.isRegularItem?.()) {
+          note.parentID = baseItem.id;
+        } else if (baseItem?.getCollections) {
+          const colls = baseItem.getCollections();
+          if (colls && colls.length) note.setCollections(colls);
+        }
+        note.setNote(formatted.html);
+        await note.saveTx();
+        return note;
+      },
+      onExportVisualBoard: async (filtered, srcMode) => {
+        const bridge = getTriageBridge();
+        if (srcMode === "pdf" && pdfAttachments[0] && bridge?.buildOfflineVisualBoard) {
+          const res = await bridge.buildOfflineVisualBoard(pdfAttachments[0], {
+            attachPdf: true,
+            attachSvg: true,
+          });
+          return `Built Offline Visual Board (${res?.passages || filtered.length} passages).`;
+        }
+        if (editor) {
+          const groups = groupDigestItems(filtered);
+          const rendered = renderVisualSummaryCardSVG({
+            title: title || "Taxonomy Summary",
+            groups,
+            theme: isDarkMode(editor._iframeWindow) ? "dark" : "light",
+          });
+          await embedSvgCardInEditor(editor, rendered, `Taxonomy Summary Card — ${title || "Digest"}`);
+          return `Embedded Offline Visual Summary Card (${filtered.length} passages) into note.`;
+        }
+        const groups = groupDigestItems(filtered);
+        const rendered = renderVisualSummaryCardSVG({ title: title || "Taxonomy Summary", groups, theme: "dark" });
+        const note = new Zotero.Item("note");
+        const baseItem = sourceItem || pdfAttachments[0] || null;
+        note.libraryID = baseItem?.libraryID || Zotero.Libraries.userLibraryID;
+        if (baseItem?.parentID) note.parentID = baseItem.parentID;
+        else if (baseItem?.isRegularItem?.()) note.parentID = baseItem.id;
+        const b64 = parentWin.btoa(unescape(encodeURIComponent(rendered.svg)));
+        note.setNote(`<div data-schema-version="9"><h1>🎨 Visual Summary Board — ${escapeHTMLText(title || "Digest")}</h1><p><img src="data:image/svg+xml;base64,${b64}" width="${rendered.width}" height="${rendered.height}" alt="Visual Taxonomy Summary Card" /></p></div>`);
+        await note.saveTx();
+        return `Saved Visual Summary Board note (${filtered.length} passages).`;
+      },
+      onJumpToItem: (it, srcMode) => {
+        if (srcMode === "pdf" && it.linkUrl) {
+          try {
+            Zotero.launchURL(it.linkUrl);
+          } catch (e) {
+            logError(e);
+          }
+          return;
+        }
+        if (editor && it.text) {
+          scrollEditorToText(editor, it.text);
+        } else if (it.linkUrl) {
+          try {
+            Zotero.launchURL(it.linkUrl);
+          } catch (_) {}
+        }
+      },
+    };
+    const features = "chrome,dialog,dependent,centerscreen,resizable,width=760,height=640" + (modal ? ",modal" : "");
+    const dlg = parentWin.openDialog(
+      "chrome://taxonomy-notetaker/content/digest.xhtml",
+      "tnt-digest",
+      features,
+      io
+    );
+    try {
+      dlg?.focus?.();
+    } catch (_) {}
+    return { io, window: dlg };
+  }
+
+  async function openDigestFromEditor(editor, opts = {}) {
+    const doc = editor?._iframeWindow?.document;
+    try {
+      await flushEditor(editor);
+      const src = editor?._item;
+      const html = src?.getNote ? src.getNote() : "";
+      const title = src?.getNoteTitle ? src.getNoteTitle() : "Note";
+      const noteDigest = extractTaxonomyDigest(html, title);
+      let pdfItems = [];
+      let pdfAttachments = [];
+      if (src?.parentID) {
+        try {
+          const parent = await Zotero.Items.getAsync(src.parentID);
+          if (parent) {
+            pdfAttachments = await resolvePDFAttachmentsFromItems([parent]);
+            if (pdfAttachments.length) {
+              const pdfDig = await extractPDFAnnotationDigest(pdfAttachments, { title });
+              pdfItems = pdfDig.items || [];
+            }
+          }
+        } catch (_) {}
+      }
+      if (!noteDigest.items.length && !pdfItems.length) {
+        if (doc && !isDead(doc)) showInlineNotice(doc, "No color-coded passages or PDF annotations found yet.", 2600);
+        return null;
+      }
+      return openDigestDialog({
+        win: editor?._iframeWindow?.browsingContext?.topChromeWindow || Zotero.getMainWindow(),
+        title,
+        noteItems: noteDigest.items,
+        pdfItems,
+        editor,
+        sourceItem: src,
+        pdfAttachments,
+        modal: Boolean(opts.modal),
+      });
+    } catch (e) {
+      logError(e);
+      if (doc && !isDead(doc)) showInlineNotice(doc, `Interactive Digest failed: ${e.message || e}`, 3600);
+      return null;
+    }
+  }
+
+  async function openDigestFromItems(items, opts = {}) {
+    const win = opts.win || Zotero.getMainWindow();
+    const arr = Array.isArray(items) ? items : items ? [items] : [];
+    const atts = await resolvePDFAttachmentsFromItems(arr);
+    const notes = arr.filter((it) => it && !it.deleted && it.isNote && it.isNote());
+    let noteItems = [];
+    let title = "";
+    for (const n of notes) {
+      const t = n.getNoteTitle ? n.getNoteTitle() : "Note";
+      if (!title) title = t;
+      const dig = extractTaxonomyDigest(n.getNote ? n.getNote() : "", t);
+      noteItems.push(...dig.items);
+    }
+    let pdfItems = [];
+    if (atts.length) {
+      const parent = atts[0].parentID ? await Zotero.Items.getAsync(atts[0].parentID) : null;
+      if (!title) title = parent?.getField?.("title") || atts[0].getField?.("title") || "PDF Annotations";
+      const pdfDig = await extractPDFAnnotationDigest(atts, { title });
+      pdfItems = pdfDig.items || [];
+    }
+    if (!noteItems.length && !pdfItems.length) {
+      if (!opts.silent) toastError(win, "Taxonomy Note-Taker", "No color-coded passages or PDF annotations found in selection.");
+      return null;
+    }
+    return openDigestDialog({
+      win,
+      title: title || "Taxonomy Digest",
+      noteItems,
+      pdfItems,
+      initialSource: noteItems.length ? "note" : "pdf",
+      sourceItem: notes[0] || atts[0] || null,
+      pdfAttachments: atts,
+      modal: Boolean(opts.modal),
+    });
   }
 
   async function copyDigestFromEditor(editor) {
@@ -4479,7 +5195,8 @@
 
   function stripLeadingCardEmoji(str) {
     return String(str || "")
-      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, "")
+      .replace(/<span[^>]*>\s*[\u25CF\u25CB\u25AA\u25AB\u2022]?\s*<\/span>/gi, "")
+      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u25CF\u25CB\u25AA\u25AB\u2022\uFE0F\s]+/u, "")
       .trim();
   }
 
@@ -5018,15 +5735,16 @@
     const rows = [];
     for (const s of visibleNumericSlots()) {
       const info = slotInfo(s);
-      const em = SLOT_EMOJI[s] || "🎨";
+      const hex = validHex(info.hex, "#FFD400");
       rows.push(
-        `<tr><td><code>Alt+${s}</code></td><td><span style="color: ${validHex(info.hex, "#FFD400")}"><strong>${em} ${escapeHTMLText(info.name)}</strong></span></td><td>${escapeHTMLText(info.label)}</td></tr>`
+        `<tr><td><code>Alt+${s}</code></td><td>${formatSlotDotHTML(hex, { includeClass: false })} <span style="color: ${hex}"><strong>${escapeHTMLText(info.name)}</strong></span></td><td>${escapeHTMLText(info.label)}</td></tr>`
       );
     }
     if (isSlotEnabled("soft")) {
       const soft = slotInfo("soft");
+      const softHex = validHex(soft.hex, "#B0B4BC");
       rows.push(
-        `<tr><td><code>Alt+Shift+8</code></td><td><span style="color: ${validHex(soft.hex, "#B0B4BC")}"><strong>🩶 ${escapeHTMLText(soft.name)}</strong></span></td><td>${escapeHTMLText(soft.label)}</td></tr>`
+        `<tr><td><code>Alt+Shift+8</code></td><td>${formatSlotDotHTML(softHex, { includeClass: false })} <span style="color: ${softHex}"><strong>${escapeHTMLText(soft.name)}</strong></span></td><td>${escapeHTMLText(soft.label)}</td></tr>`
       );
     }
     return (
@@ -5452,32 +6170,47 @@
       if (!alive) return;
       try {
         const selected = win.ZoteroPane?.getSelectedItems?.() || [];
-        if (!selectionHasPDFSync(selected)) return;
+        const hasPdf = selectionHasPDFSync(selected);
+        const hasNote = selected.some((it) => it && !it.deleted && it.isNote && it.isNote());
+        if (!hasPdf && !hasNote) return;
 
         const sep = doc.createXULElement("menuseparator");
         sep.className = ITEM_MENU_CLASS;
 
-        const miNote = doc.createXULElement("menuitem");
-        miNote.id = `${NS}-itemmenu-pdf-summary`;
-        miNote.className = ITEM_MENU_CLASS;
-        miNote.setAttribute("label", "📊 Build Taxonomy Summary Note from PDF Annotations");
-        miNote.addEventListener("command", () => {
+        const miDigest = doc.createXULElement("menuitem");
+        miDigest.id = `${NS}-itemmenu-digest-modal`;
+        miDigest.className = ITEM_MENU_CLASS;
+        miDigest.setAttribute("label", "🔍 Interactive Taxonomy Digest…");
+        miDigest.addEventListener("command", () => {
           const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
-          buildPDFTaxonomySummaryNote(sel, { win }).catch(logError);
-        });
-
-        const miCopy = doc.createXULElement("menuitem");
-        miCopy.id = `${NS}-itemmenu-pdf-copy`;
-        miCopy.className = ITEM_MENU_CLASS;
-        miCopy.setAttribute("label", "📋 Copy PDF Taxonomy Summary as Markdown");
-        miCopy.addEventListener("command", () => {
-          const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
-          buildPDFTaxonomySummaryNote(sel, { win, copyMarkdownOnly: true }).catch(logError);
+          openDigestFromItems(sel, { win }).catch(logError);
         });
 
         popup.appendChild(sep);
-        popup.appendChild(miNote);
-        popup.appendChild(miCopy);
+        popup.appendChild(miDigest);
+
+        if (hasPdf) {
+          const miNote = doc.createXULElement("menuitem");
+          miNote.id = `${NS}-itemmenu-pdf-summary`;
+          miNote.className = ITEM_MENU_CLASS;
+          miNote.setAttribute("label", "📊 Build Taxonomy Summary Note from PDF Annotations");
+          miNote.addEventListener("command", () => {
+            const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
+            buildPDFTaxonomySummaryNote(sel, { win }).catch(logError);
+          });
+
+          const miCopy = doc.createXULElement("menuitem");
+          miCopy.id = `${NS}-itemmenu-pdf-copy`;
+          miCopy.className = ITEM_MENU_CLASS;
+          miCopy.setAttribute("label", "📋 Copy PDF Taxonomy Summary as Markdown");
+          miCopy.addEventListener("command", () => {
+            const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
+            buildPDFTaxonomySummaryNote(sel, { win, copyMarkdownOnly: true }).catch(logError);
+          });
+
+          popup.appendChild(miNote);
+          popup.appendChild(miCopy);
+        }
       } catch (e) {
         logError(e);
       }
@@ -5730,6 +6463,10 @@
       pronounceText,
       exportPaletteJSON,
       importPaletteJSON,
+      getAllPalettePresets,
+      loadPalettePreset,
+      saveCurrentAsPalettePreset,
+      deletePalettePreset,
       exportTaxonomyCodebookMD,
       exportTaxonomyCodebookHTML,
       parseSharedTaxonomyInput,
@@ -5745,6 +6482,10 @@
       buildPDFTaxonomySummaryNote,
       copyDigestFromEditor,
       createDigestNoteFromEditor,
+      openDigestDialog,
+      openDigestFromEditor,
+      openDigestFromItems,
+      formatSlotDotHTML,
       renderVisualSummaryCardSVG,
       renderTaxonomyKeyCardSVG,
       insertTaxonomyCardInEditor,
@@ -5757,6 +6498,12 @@
       applyProseMirrorZingMatches,
       undoProseMirrorZingRanges,
       runAiZingOnEditor,
+      handleAiSpanAction,
+      toggleStickyPainter(editor) {
+        runAction(editor, { togglePainter: true });
+        return Boolean(stickyPainterAction);
+      },
+      isStickyPainterActive: () => Boolean(stickyPainterAction),
       applyToActiveEditor(kind, slot) {
         const ed = [...attached.values()].map((r) => r.editor).find((e) => e._iframeWindow?.document?.hasFocus?.());
         if (ed) runAction(ed, slot === null ? { clear: kind } : { kind, slot });

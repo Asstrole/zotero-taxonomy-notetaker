@@ -63,6 +63,9 @@ pref("extensions.taxonomy-notetaker.color.soft.label", "Explicit Soft Gray");
 pref("extensions.taxonomy-notetaker.background.alpha", "80");
 // Colored underline thickness in CSS (e.g. "2px", "2.5px", "1.5px")
 pref("extensions.taxonomy-notetaker.underline.thickness", "2px");
+// Multi-Profile Palette Presets (custom saved presets JSON + active preset id)
+pref("extensions.taxonomy-notetaker.palette.presets", "{}");
+pref("extensions.taxonomy-notetaker.palette.activePreset", "full-9");
 
 // ── Input surfaces & pronunciation ─────────────────────────────────────────
 pref("extensions.taxonomy-notetaker.shortcuts.enabled", true);

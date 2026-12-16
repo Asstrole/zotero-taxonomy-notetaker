@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0 — 2026-12-16
+
+- **Universal True-Color Circular Dot Standard (Zero Flower / Mismatched Color Emojis):**
+  - Replaced legacy emoji dots across default slots, Zotero ProseMirror HTML summaries, Markdown digests, Color Key tables, Codebooks, and SVG cards with **exact-hex circular dots** (`<span style="color: #HEX;">●</span>` in HTML/Markdown, vector `<circle>` dots in SVG/XUL menus) while preserving full backwards-compatible legacy import recognition and decorative-dot immunity in `extractTaxonomyDigest`.
+- **Interactive Taxonomy Digest Window (`digest.xhtml` — Full Parity with Obsidian):**
+  - Added a dedicated frosted-glass **Interactive Taxonomy Digest Window** accessible from Note & Library right-click menus (**📊 Extract Taxonomy Digest → Interactive Digest Window…**), featuring clickable true-color circular slot filter pills with live counts, live keyword search, **keyboard-only navigation** (`j`/`k`, `1..9`, `0`, `Enter`, `c`, `/`), click-to-jump directly into Zotero's ProseMirror editor or PDF Reader page, Copy Markdown, Create Summary Note, and 1-click **Offline Visual Board** handoff to Taxonomy PDF Triage.
+- **Multi-Profile Palette Presets (Portable via Codebook `.md`):**
+  - Added 4 built-in named presets (**Full 9-Slot**, **Minimal 4-Slot**, **Qualitative Coding**, **Peer Review**) plus custom user-saved presets in Settings (`preferences.xhtml`), seamlessly portable via Codebook `.md` JSON across Zotero & Obsidian.
+- **Human-in-the-Loop AI Zing Promotion Controls & Sticky Format Painter (`Alt+Shift+R`):**
+  - Hovering or right-clicking any `data-tnt-ai="1"` AI span inside Zotero's Note Editor offers 1-click **`✓ Promote to Manual`**, **`🎨 Re-Slot`**, or **`× Dismiss`** in native atomic ProseMirror transactions.
+  - Added **Sticky Format Painter (`Alt+Shift+R`)** with an active badge pill that paints selections continuously on `mouseup` until `Escape` or `Alt+Shift+R`.
+
 ## 1.8.0 — 2026-12-15
 
 - **Zero-Selection Cursor Palette Trigger (`Alt+P` & `Ctrl+Shift+Click`):**
