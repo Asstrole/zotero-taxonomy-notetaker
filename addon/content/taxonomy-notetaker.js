@@ -3132,6 +3132,7 @@
       await flushEditor(editor);
       const item = editor?._item;
       if (!item || typeof item.getNote !== "function") return false;
+      if (!guardLibraryWrite(item.libraryID, { doc })) return false;
       const rawHtml = String(item.getNote() || "");
       const needle = String(spanText || "").replace(/\s+/g, " ").trim().toLowerCase();
       if (!needle) return false;
@@ -4264,6 +4265,7 @@
   }
 
   async function saveTaxonomyCodebookNote(title = "Semantic Highlighting Taxonomy Codebook", libraryID = null) {
+    if (!guardLibraryWrite(libraryID || Zotero.Libraries.userLibraryID, { what: "codebook notes" })) return { noteID: null, noteKey: null, readOnly: true };
     const note = new Zotero.Item("note");
     note.libraryID = libraryID || Zotero.Libraries.userLibraryID;
     note.setNote(exportTaxonomyCodebookHTML(title));
@@ -4762,6 +4764,7 @@
       return { note: null, digest };
     }
 
+    if (!guardLibraryWrite(sharedParent ? sharedParent.libraryID : atts[0].libraryID, { what: "digest notes" })) return { note: null, digest, readOnly: true };
     const note = new Zotero.Item("note");
     note.libraryID = sharedParent ? sharedParent.libraryID : atts[0].libraryID;
     if (sharedParent) {
@@ -4884,8 +4887,9 @@
           headingPrefix: srcMode === "pdf" ? "Taxonomy Summary" : "Taxonomy Digest",
           subtitle: srcMode === "pdf" ? "PDF Annotations" : "",
         });
-        const note = new Zotero.Item("note");
         const baseItem = sourceItem || pdfAttachments[0] || null;
+        if (!guardLibraryWrite(baseItem?.libraryID || Zotero.Libraries.userLibraryID, { what: "summary notes" })) return "Read-Only Zotero Group: summary note not saved.";
+        const note = new Zotero.Item("note");
         note.libraryID = baseItem?.libraryID || Zotero.Libraries.userLibraryID;
         if (baseItem?.parentID) {
           note.parentID = baseItem.parentID;
@@ -4920,8 +4924,9 @@
         }
         const groups = groupDigestItems(filtered);
         const rendered = renderVisualSummaryCardSVG({ title: title || "Taxonomy Summary", groups, theme: "dark" });
-        const note = new Zotero.Item("note");
         const baseItem = sourceItem || pdfAttachments[0] || null;
+        if (!guardLibraryWrite(baseItem?.libraryID || Zotero.Libraries.userLibraryID, { what: "visual summary notes" })) return "Read-Only Zotero Group: visual summary note not saved.";
+        const note = new Zotero.Item("note");
         note.libraryID = baseItem?.libraryID || Zotero.Libraries.userLibraryID;
         if (baseItem?.parentID) note.parentID = baseItem.parentID;
         else if (baseItem?.isRegularItem?.()) note.parentID = baseItem.id;
@@ -5817,6 +5822,7 @@
     await flushEditor(editor);
     const item = editor?._item;
     if (!item || typeof item.getNote !== "function") return false;
+    if (!guardLibraryWrite(item.libraryID)) return false;
     const cur = item.getNote() || '<div data-schema-version="9"></div>';
     let next;
     if (/<\/div>\s*$/i.test(cur)) {
@@ -5942,6 +5948,7 @@
         if (doc && !isDead(doc)) showInlineNotice(doc, "No color-coded passages found in this note yet.", 2600);
         return null;
       }
+      if (!guardLibraryWrite(src.libraryID, { doc, what: "digest notes" })) return null;
       const note = new Zotero.Item("note");
       note.libraryID = src.libraryID;
       if (src.parentID) {
@@ -6125,6 +6132,7 @@
     let perNoteChanged = false;
 
     for (const note of notes) {
+      if (!inspectLibraryWriteCaps(note.libraryID).editable) continue;
       const html = note.getNote() || "";
       const res = transformNoteHTML(html, opts, domParser);
       if (res.changed) {
@@ -6236,6 +6244,205 @@
     };
   }
 
+
+  // ── Shared Group Libraries: write preflight & Pinned Lab Standard (v1.11.0) ──
+
+  const GROUP_PIN_TAG = "#group-methodology-pin";
+
+  /** Live library permissions (personal libraries are always editable). Never throws. */
+  function inspectLibraryWriteCaps(libraryID = null) {
+    try {
+      const libID = libraryID || Zotero.Libraries.userLibraryID;
+      const lib = Zotero.Libraries.get(libID);
+      if (!lib) return { libraryID: libID, isGroup: false, editable: true, filesEditable: true, name: "My Library" };
+      const isGroup = lib.libraryType === "group";
+      const editable = lib.editable !== false;
+      return {
+        libraryID: libID,
+        isGroup,
+        groupID: isGroup ? lib.groupID || lib.id : null,
+        editable,
+        filesEditable: editable && lib.filesEditable !== false,
+        name: String(lib.name || (isGroup ? "Group Library" : "My Library")),
+        badgeLabel: !isGroup ? "Personal RW" : !editable ? "Read-Only" : lib.filesEditable === false ? "Notes-Only" : "Group Editable",
+      };
+    } catch (_) {
+      return { libraryID, isGroup: false, editable: true, filesEditable: true, name: "My Library", badgeLabel: "Personal RW" };
+    }
+  }
+
+  /** Returns false (with a clean notice) when the target library is a Read-Only Zotero Group. */
+  function guardLibraryWrite(libraryID, { doc = null, what = "notes and highlights" } = {}) {
+    const caps = inspectLibraryWriteCaps(libraryID);
+    if (caps.editable) return true;
+    const msg = `Read-Only Zotero Group: "${caps.name}" does not allow saving ${what}. Nothing was changed.`;
+    try {
+      if (doc && !isDead(doc) && typeof showInlineNotice === "function") showInlineNotice(doc, msg, 3600);
+      else {
+        const pw = new Zotero.ProgressWindow({ closeOnClick: true });
+        pw.changeHeadline("Read-Only Zotero Group");
+        pw.addDescription(msg);
+        pw.show();
+        pw.startCloseTimer(4500);
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function decodePinEntities(str) {
+    return String(str || "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&");
+  }
+
+  function parseGroupStandardPin(noteContent) {
+    const text = String(noteContent || "");
+    const candidates = [];
+    const pfx = "<!-- TPT_GROUP_STANDARD_V1 ";
+    const mi = text.indexOf(pfx);
+    if (mi >= 0) {
+      const end = text.indexOf(" -->", mi + pfx.length);
+      if (end > mi) candidates.push(text.slice(mi + pfx.length, end));
+    }
+    const pre = /<pre[^>]*class="[^"]*tpt-group-standard-json[^"]*"[^>]*>([\s\S]*?)<\/pre>/i.exec(text);
+    if (pre) candidates.push(decodePinEntities(pre[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")));
+    for (const c of candidates) {
+      try {
+        const obj = JSON.parse(c);
+        if (obj && obj.schema === "tpt-group-standard-v1" && Array.isArray(obj.slots)) return obj;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function getGroupStandardStatus(libraryID = null) {
+    const libID = libraryID || Zotero.getMainWindow()?.ZoteroPane?.getSelectedLibraryID?.() || Zotero.Libraries.userLibraryID;
+    const caps = inspectLibraryWriteCaps(libID);
+    let pinned = null;
+    try {
+      const srch = new Zotero.Search();
+      srch.libraryID = libID;
+      srch.addCondition("itemType", "is", "note");
+      srch.addCondition("tag", "is", GROUP_PIN_TAG);
+      const ids = await srch.search();
+      let best = null;
+      for (const id of ids || []) {
+        const n = await Zotero.Items.getAsync(id);
+        if (n && !n.deleted && (!best || String(n.dateModified || "") > String(best.dateModified || ""))) best = n;
+      }
+      pinned = best ? parseGroupStandardPin(best.getNote()) : null;
+    } catch (e) {
+      logError(e);
+    }
+    if (!pinned) return { caps, hasStandard: false, inSync: true, paletteDriftCount: 0, bannerLabel: "" };
+    let drift = 0;
+    for (const p of pinned.slots) {
+      const cur = slotInfo(String(p.num));
+      if (!cur || String(cur.hex || "").toUpperCase() !== String(p.hex || "").toUpperCase() || String(cur.label || "").trim() !== String(p.label || "").trim()) drift++;
+    }
+    return {
+      caps,
+      pinned,
+      hasStandard: true,
+      inSync: drift === 0,
+      paletteDriftCount: drift,
+      version: String(pinned.version || "1.0"),
+      packName: String(pinned.packName || "Lab Methodology Standard"),
+      bannerLabel: drift ? `📌 Lab Standard v${pinned.version || "1.0"} available` : "",
+    };
+  }
+
+  /** 1-click team codebook sync: applies the pinned palette to Note-Taker and the suite. */
+  async function syncPaletteFromGroupStandard(libraryID = null) {
+    const st = await getGroupStandardStatus(libraryID);
+    if (!st.pinned) return { synced: false, reason: "No pinned lab standard in this library." };
+    const slots = {};
+    for (const p of st.pinned.slots) {
+      if (!/^[1-9]$/.test(String(p.num))) continue;
+      slots[String(p.num)] = { hex: p.hex, name: p.name, label: p.label, enabled: p.enabled !== false };
+    }
+    importPaletteJSON({ slots });
+    try {
+      syncPaletteAcrossSuite();
+    } catch (e) {
+      logError(e);
+    }
+    return { synced: true, version: st.version, packName: st.packName };
+  }
+
+  // Items-pane banner (only when Taxonomy PDF Triage is absent, which shows its own banner)
+  const TNT_BANNER_ID = "tnt-group-standard-banner";
+  const tntBannerListeners = [];
+
+  async function refreshGroupStandardBanner(win) {
+    if (isDead(win) || !win.document) return;
+    const doc = win.document;
+    doc.getElementById(TNT_BANNER_ID)?.remove();
+    if (Zotero.TaxonomyTriage?.api?.refreshGroupStandardBanner) return;
+    const libID = win.ZoteroPane?.getSelectedLibraryID?.();
+    if (!libID || !inspectLibraryWriteCaps(libID).isGroup) return;
+    const st = await getGroupStandardStatus(libID);
+    if (!st.hasStandard || st.inSync) return;
+    const anchor = doc.getElementById("zotero-items-toolbar");
+    if (!anchor || !anchor.parentNode) return;
+    const HTML_NS = "http://www.w3.org/1999/xhtml";
+    const bar = doc.createElementNS(HTML_NS, "div");
+    bar.id = TNT_BANNER_ID;
+    bar.setAttribute("role", "status");
+    bar.style.cssText = "display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:12px;background:rgba(139,92,246,0.14);border-bottom:1px solid rgba(139,92,246,0.45);";
+    const label = doc.createElementNS(HTML_NS, "span");
+    label.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    label.textContent = `${st.bannerLabel} · ${st.paletteDriftCount} palette slot(s) differ from the team codebook (${st.packName})`;
+    const btn = doc.createElementNS(HTML_NS, "button");
+    btn.textContent = "Sync";
+    btn.addEventListener("click", async () => {
+      const res = await syncPaletteFromGroupStandard(libID);
+      try {
+        const pw = new Zotero.ProgressWindow({ closeOnClick: true });
+        pw.changeHeadline("📌 Lab Standard");
+        pw.addDescription(res.synced ? `Synced Note-Taker palette to Lab Standard v${res.version}.` : res.reason);
+        pw.show();
+        pw.startCloseTimer(3500);
+      } catch (_) {}
+      refreshGroupStandardBanner(win).catch(logError);
+    });
+    const close = doc.createElementNS(HTML_NS, "button");
+    close.textContent = "✕";
+    close.addEventListener("click", () => bar.remove());
+    bar.append(label, btn, close);
+    anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+  }
+
+  function attachGroupStandardBanner(win) {
+    try {
+      const cv = win?.ZoteroPane?.collectionsView;
+      if (!cv || !cv.onSelect || typeof cv.onSelect.addListener !== "function" || win._tntBannerBound) return;
+      win._tntBannerBound = true;
+      const fn = () => refreshGroupStandardBanner(win).catch(logError);
+      cv.onSelect.addListener(fn);
+      tntBannerListeners.push({ win, fn });
+    } catch (e) {
+      logError(e);
+    }
+  }
+
+  function detachGroupStandardBanner(win) {
+    for (let i = tntBannerListeners.length - 1; i >= 0; i--) {
+      const l = tntBannerListeners[i];
+      if (win && l.win !== win) continue;
+      try {
+        l.win?.ZoteroPane?.collectionsView?.onSelect?.removeListener?.(l.fn);
+        l.win?.document?.getElementById(TNT_BANNER_ID)?.remove();
+        delete l.win._tntBannerBound;
+      } catch (_) {}
+      tntBannerListeners.splice(i, 1);
+    }
+  }
+
   function syncPaletteAcrossSuite() {
     const tApi = Zotero.TaxonomyTriage?.api;
     if (tApi?.syncPaletteFromNoteTaker) {
@@ -6280,6 +6487,7 @@
       (zp && typeof zp.getSelectedCollections === "function"
         ? zp.getSelectedCollections()?.[0]
         : zp?.getSelectedCollection?.()) || null;
+    if (!guardLibraryWrite(libID, { what: "the playground note" })) return null;
     const note = new Zotero.Item("note");
     note.libraryID = libID;
     note.setNote(buildPlaygroundNoteHTML());
@@ -6657,6 +6865,12 @@
     api: {
       CURATED_FONTS,
       slotInfo,
+      inspectLibraryWriteCaps,
+      guardLibraryWrite,
+      parseGroupStandardPin,
+      getGroupStandardStatus,
+      syncPaletteFromGroupStandard,
+      refreshGroupStandardBanner,
       webLibraryID,
       getSystemFonts,
       getPerNoteFont,
@@ -6731,6 +6945,7 @@
         for (const win of Zotero.getMainWindows()) {
           addToolsMenuItem(win);
           attachItemMenu(win);
+          attachGroupStandardBanner(win);
         }
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
         log(`v${addonVersion} started`);
@@ -6738,11 +6953,13 @@
       async onMainWindowLoad(win) {
         addToolsMenuItem(win);
         attachItemMenu(win);
+        attachGroupStandardBanner(win);
         for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
       },
       async onMainWindowUnload(win) {
         removeToolsMenuItem(win);
         detachItemMenu(win);
+        detachGroupStandardBanner(win);
         sweepDead();
       },
       async onShutdown() {
@@ -6752,6 +6969,7 @@
           removeToolsMenuItem(win);
           detachItemMenu(win);
         }
+        detachGroupStandardBanner(null);
         for (const id of prefObservers.splice(0)) {
           try {
             Zotero.Prefs.unregisterObserver(id);
