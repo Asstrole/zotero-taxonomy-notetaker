@@ -6221,7 +6221,7 @@
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.10.0",
+        version: addonVersion || "1.11.0",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -6319,8 +6319,23 @@
     return null;
   }
 
+  function getActiveSelectedLibraryID(win = null) {
+    try {
+      const zp = (win && win.ZoteroPane) || Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
+      const id =
+        zp && typeof zp.getSelectedLibraryIDs === "function"
+          ? zp.getSelectedLibraryIDs()?.[0]
+          : zp && typeof zp.getSelectedLibraryID === "function"
+          ? zp.getSelectedLibraryID()
+          : null;
+      return id || Zotero.Libraries.userLibraryID;
+    } catch (_) {
+      return Zotero.Libraries.userLibraryID;
+    }
+  }
+
   async function getGroupStandardStatus(libraryID = null) {
-    const libID = libraryID || Zotero.getMainWindow()?.ZoteroPane?.getSelectedLibraryID?.() || Zotero.Libraries.userLibraryID;
+    const libID = libraryID || getActiveSelectedLibraryID();
     const caps = inspectLibraryWriteCaps(libID);
     let pinned = null;
     try {
@@ -6383,11 +6398,14 @@
     const doc = win.document;
     doc.getElementById(TNT_BANNER_ID)?.remove();
     if (Zotero.TaxonomyTriage?.api?.refreshGroupStandardBanner) return;
-    const libID = win.ZoteroPane?.getSelectedLibraryID?.();
+    const libID = getActiveSelectedLibraryID(win);
     if (!libID || !inspectLibraryWriteCaps(libID).isGroup) return;
     const st = await getGroupStandardStatus(libID);
     if (!st.hasStandard || st.inSync) return;
-    const anchor = doc.getElementById("zotero-items-toolbar");
+    const anchor =
+      doc.getElementById("zotero-toolbar-item-tree") ||
+      doc.getElementById("zotero-items-toolbar") ||
+      doc.getElementById("zotero-items-pane-content");
     if (!anchor || !anchor.parentNode) return;
     const HTML_NS = "http://www.w3.org/1999/xhtml";
     const bar = doc.createElementNS(HTML_NS, "div");
@@ -6417,20 +6435,57 @@
     anchor.parentNode.insertBefore(bar, anchor.nextSibling);
   }
 
+  const tntBannerPendingWins = new Set();
+
   function attachGroupStandardBanner(win) {
-    try {
+    if (isDead(win) || win._tntBannerBound) return;
+    win._tntBannerBound = true;
+    tntBannerPendingWins.add(win);
+    const bindNow = () => {
+      if (isDead(win) || !tntBannerPendingWins.has(win)) return false;
       const cv = win?.ZoteroPane?.collectionsView;
-      if (!cv || !cv.onSelect || typeof cv.onSelect.addListener !== "function" || win._tntBannerBound) return;
-      win._tntBannerBound = true;
+      if (!cv || !cv.onSelect || typeof cv.onSelect.addListener !== "function") return false;
+      tntBannerPendingWins.delete(win);
+      if (tntBannerListeners.some((l) => l.win === win)) return true;
       const fn = () => refreshGroupStandardBanner(win).catch(logError);
       cv.onSelect.addListener(fn);
       tntBannerListeners.push({ win, fn });
+      refreshGroupStandardBanner(win).catch(logError);
+      return true;
+    };
+    try {
+      if (bindNow()) return;
+      Promise.resolve(Zotero.uiReadyPromise)
+        .then(() => {
+          if (!bindNow() && tntBannerPendingWins.has(win) && !isDead(win)) {
+            win.setTimeout?.(() => {
+              bindNow();
+              tntBannerPendingWins.delete(win);
+            }, 300);
+          }
+        })
+        .catch(logError);
     } catch (e) {
       logError(e);
     }
   }
 
   function detachGroupStandardBanner(win) {
+    if (win) {
+      tntBannerPendingWins.delete(win);
+      try {
+        win.document?.getElementById(TNT_BANNER_ID)?.remove();
+        delete win._tntBannerBound;
+      } catch (_) {}
+    } else {
+      for (const pw of tntBannerPendingWins) {
+        try {
+          pw.document?.getElementById(TNT_BANNER_ID)?.remove();
+          delete pw._tntBannerBound;
+        } catch (_) {}
+      }
+      tntBannerPendingWins.clear();
+    }
     for (let i = tntBannerListeners.length - 1; i >= 0; i--) {
       const l = tntBannerListeners[i];
       if (win && l.win !== win) continue;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0 · 2026-12-17
+
+- **👥 Shared Zotero Group Library Preflight & Pinned Lab Standard Sync (`addon/content/taxonomy-notetaker.js`):**
+  - Added live `inspectLibraryWriteCaps` & `guardLibraryWrite` preflight across all 9 note/digest/codebook/playground write paths — cleanly blocking writes with a clear `"Read-Only Zotero Group"` notice instead of throwing errors in Read-Only Group Libraries.
+  - Added `#group-methodology-pin` parser, `getGroupStandardStatus`, and 1-click **`syncPaletteFromGroupStandard`** syncing the team's canonical 9-color codebook locally and across the suite.
+  - Added a standalone items-pane **`📌 Lab Standard vX.Y available [Sync]`** banner (shown automatically when `Taxonomy PDF Triage` is not installed, initialized cleanly after `Zotero.uiReadyPromise` below `#zotero-toolbar-item-tree`, and detached cleanly on shutdown).
+
 ## 1.10.0 · 2026-12-16
 
 - **Unified Researcher Suite Health Strip & Cross-Suite Palette Sync (`preferences.xhtml`):**
