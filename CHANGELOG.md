@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 · 2026-12-18
+
+- **🐛 Fixed Flatpak / Linux Portal Hang on PDF Digest `zotero://` Jump Links (`addon/content/taxonomy-notetaker.js`):** Handled `zotero://open-pdf/...` and `zotero://select/...` URIs strictly in-process via `Zotero.Reader.open()` / `ZoteroPane.selectItem()` (with Group Library resolution) instead of passing them to `Zotero.launchURL()`, preventing OS protocol re-entry deadlocks.
+
 ## 1.11.0 · 2026-12-17
 
 - **👥 Shared Zotero Group Library Preflight & Pinned Lab Standard Sync (`addon/content/taxonomy-notetaker.js`):**
