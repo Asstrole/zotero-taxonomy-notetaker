@@ -54,8 +54,19 @@ window, body {
 .tnt-dig-title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px;
+}
+
+.tnt-logo-graphic {
+  width: 61px;
+  height: 37px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.tnt-dig-count-pill {
+  margin-left: auto;
 }
 
 #tnt-dig-heading {

@@ -24,7 +24,15 @@
       100% { box-shadow: 0 0 0 1px #34d399, 0 0 12px rgba(52, 211, 153, 0.35); }
     }
     #tnt-prefpane .tnt-suite-strip.is-shimmer { animation: tntPrefShimmer 1.5s ease-out; }
+    #tnt-prefpane .tnt-brand-row { display: flex; align-items: center; gap: 10px; margin-block: 0 10px; }
+    #tnt-prefpane .tnt-brand-row h2 { margin: 0; font-size: 1.25em; }
+    #tnt-prefpane .tnt-logo-graphic { width: 61px; height: 37px; flex: 0 0 auto; display: block; }
   </html:style>
+
+  <html:div class="tnt-brand-row">
+    <html:img src="chrome://taxonomy-notetaker/content/icons/logo-bento.svg" width="61" height="37" alt="" class="tnt-logo-graphic"/>
+    <html:h2>Taxonomy Note-Taker</html:h2>
+  </html:div>
 
   <html:div id="tnt-suite-strip" class="tnt-suite-strip">
     <html:div class="tnt-row" style="justify-content: space-between;">
