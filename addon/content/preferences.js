@@ -301,7 +301,7 @@ window.TaxonomyNotetakerPrefs = {
       const bridge = Zotero.TaxonomyNotetaker?.api?.getTriageBridge?.();
       const st = bridge?.getNoteCodingStatus?.();
       if (st) {
-        el.textContent = `✅ Connected to Taxonomy PDF Triage v${st.version || "1.8.0"} (${st.provider} · ${st.model}). Selecting a paragraph in any Zotero note surfaces a frosted-glass AI Zing strip below the text without crowding your manual palette.`;
+        el.textContent = `✅ Connected to Taxonomy Triage v${st.version || "1.8.0"} (${st.provider} · ${st.model}). Selecting a paragraph in any Zotero note surfaces a frosted-glass AI Zing strip below the text without crowding your manual palette.`;
       }
     } catch (_) {}
   },
@@ -507,7 +507,7 @@ window.TaxonomyNotetakerPrefs = {
             setTimeout(() => strip.classList.remove("is-shimmer"), 1550);
           }
           refreshSuiteUI();
-          setSuiteMsg("✨ Epoché! Unlocked all 4 Atelier Collector Visual Book Themes across Zotero Note-Taker & Taxonomy PDF Triage.");
+          setSuiteMsg("✨ Epoché! Unlocked all 4 Atelier Collector Visual Book Themes across Zotero Note-Taker & Taxonomy Triage.");
         }
       });
     }
@@ -536,7 +536,7 @@ window.TaxonomyNotetakerPrefs = {
           window,
           "Taxonomy Note-Taker — 60-Second Quick Start",
           "1. Manual Palette (Alt+1..9): Select any phrase in a Zotero Note to pop up the 9-color floating bar (Text · Highlight · Colored Underline).\n\n" +
-            "2. AI Semantic Zing (✨ Zing): Select any 60+ char paragraph when Taxonomy PDF Triage is installed to code verbatim with 4 layered recipes.\n\n" +
+            "2. AI Semantic Zing (✨ Zing): Select any 60+ char paragraph when Taxonomy Triage is installed to code verbatim with 4 layered recipes.\n\n" +
             "3. Visual Summary Cards (📊): Click 📊 on the floating bar to insert a compact SVG Summary Card or colored HTML summary boxes.\n\n" +
             "4. Collector Easter Egg (Epoché!): Press Alt+Shift+E (or rapid-click ✨ 5×) to unlock 4 Atelier Collector Visual Book Themes.\n\n" +
             "Create and open the interactive CC-BY 60-Second Live Playground Note right now?"
@@ -557,8 +557,8 @@ window.TaxonomyNotetakerPrefs = {
         refreshSuiteUI();
         setSuiteMsg(
           ok
-            ? "✅ Synced live 9-slot Note-Taker palette immediately to Taxonomy PDF Triage."
-            : "Saved Note-Taker palette. Install/enable Taxonomy PDF Triage to share your live palette across AI PDF & Note Triage."
+            ? "✅ Synced live 9-slot Note-Taker palette immediately to Taxonomy Triage."
+            : "Saved Note-Taker palette. Install/enable Taxonomy Triage to share your live palette across AI PDF & Note Triage."
         );
       });
     }

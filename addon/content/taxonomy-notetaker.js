@@ -18,7 +18,10 @@
 "use strict";
 
 (function () {
-  const { classes: Cc, interfaces: Ci, utils: Cu } = Components;
+  const { classes: Cc, interfaces: Ci, utils: Cu } =
+    typeof Components !== "undefined"
+      ? Components
+      : { classes: {}, interfaces: {}, utils: {} };
 
   const PREF = "extensions.taxonomy-notetaker.";
   const NS = "tnt"; // CSS / DOM id namespace
@@ -383,7 +386,7 @@
     return !!editor && !editor._readOnly && !!getCore(editor);
   }
 
-  // ── Passive Bridge to Taxonomy PDF Triage v1.8.0+ ("Zing!" AI Semantic Highlighting) ──
+  // ── Passive Bridge to Taxonomy Triage v1.8.0+ ("Zing!" AI Semantic Highlighting) ──
   function getTriageBridge() {
     try {
       const api = Zotero.TaxonomyTriage?.api;
@@ -587,7 +590,7 @@
     const appliedRanges = [];
     let appliedCount = 0;
 
-    const addRangeMark = (charStart, charEnd, markName, rawHex) => {
+    const addRangeMark = (charStart, charEnd, markName, rawHex, meta = null) => {
       if (charEnd <= charStart) return false;
       let touched = false;
       for (const seg of segments) {
@@ -613,7 +616,14 @@
         // Only clear non-manual pasted dark-theme background/text marks — never remove an existing manual mark!
         if (!permitLayering) tr = tr.removeMark(pmFrom, pmTo, mType);
         tr = tr.addMark(pmFrom, pmTo, mType.create(Cu.cloneInto({ color: colorVal }, win)));
-        appliedRanges.push({ pmFrom, pmTo, markName: effMark });
+        appliedRanges.push({
+          pmFrom,
+          pmTo,
+          markName: effMark,
+          text: String(plain || "").slice(charStart, charEnd),
+          slot: meta?.slot || null,
+          hex: rawHex,
+        });
         touched = true;
       }
       return touched;
@@ -623,7 +633,7 @@
       const sKey = String(sp.slot || "1");
       const info = slotInfo(sKey);
       const outerMark = style === "text" ? "textColor" : style === "underline" ? "underline" : "backgroundColor";
-      if (addRangeMark(sp.start, sp.end, outerMark, info.hex)) {
+      if (addRangeMark(sp.start, sp.end, outerMark, info.hex, { slot: sKey })) {
         appliedCount++;
         if (style === "layered") {
           const nested = Array.isArray(sp.nestedAnchors) ? sp.nestedAnchors : [];
@@ -632,11 +642,11 @@
               const nInfo = slotInfo(String(n.slot || sKey));
               const nSec = layeredMode === "cross-code" && n.secondarySlot ? slotInfo(String(n.secondarySlot)) : null;
               const uHex = layeredMode === "cross-code" ? (nSec || nInfo).hex : info.hex;
-              addRangeMark(n.start, n.end, "underline", uHex);
+              addRangeMark(n.start, n.end, "underline", uHex, { slot: String(n.slot || sKey) });
             }
           } else if (sp.emphasis === "anchor") {
             const sec = layeredMode === "cross-code" && sp.secondarySlot ? slotInfo(String(sp.secondarySlot)) : null;
-            addRangeMark(sp.start, sp.end, "underline", sec ? sec.hex : info.hex);
+            addRangeMark(sp.start, sp.end, "underline", sec ? sec.hex : info.hex, { slot: String(sec ? sp.secondarySlot : sKey) });
           }
         }
       }
@@ -645,6 +655,11 @@
     if (appliedRanges.length) {
       view.dispatch(tr);
       view.focus();
+      if (!Array.isArray(editor._tntAiRanges)) editor._tntAiRanges = [];
+      editor._tntAiRanges.push(...appliedRanges);
+      if (editor._tntAiRanges.length > 200) {
+        editor._tntAiRanges = editor._tntAiRanges.slice(-200);
+      }
     }
     return { appliedCount, appliedRanges };
   }
@@ -677,7 +692,7 @@
 
   async function runAiZingOnEditor(editor, opts = {}) {
     const bridge = getTriageBridge();
-    if (!bridge) throw new Error("Taxonomy PDF Triage (>= 1.8.0) is required for AI Zing.");
+    if (!bridge) throw new Error("Taxonomy Triage (>= 1.8.0) is required for AI Zing.");
     if (!canEdit(editor)) throw new Error("Note editor is not editable.");
     const core = getCore(editor);
     const state = core?.view?.state;
@@ -3133,9 +3148,75 @@
       const item = editor?._item;
       if (!item || typeof item.getNote !== "function") return false;
       if (!guardLibraryWrite(item.libraryID, { doc })) return false;
-      const rawHtml = String(item.getNote() || "");
       const needle = String(spanText || "").replace(/\s+/g, " ").trim().toLowerCase();
       if (!needle) return false;
+
+      // Prefer atomic ProseMirror transaction when active tracked AI Zing ranges match
+      const tracked = Array.isArray(editor?._tntAiRanges) ? editor._tntAiRanges : [];
+      const matchingIdx = [];
+      for (let i = 0; i < tracked.length; i++) {
+        const rText = String(tracked[i]?.text || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (rText && (rText === needle || (needle.length >= 10 && rText.includes(needle)))) {
+          matchingIdx.push(i);
+        }
+      }
+      const core = getCore(editor);
+      const view = core?.view;
+      const state = view?.state;
+      const win = editor?._iframeWindow;
+      if (matchingIdx.length && view && state && !isDead(win)) {
+        const marks = state.schema?.marks || {};
+        const docSize = Number(state.doc?.content?.size || 0);
+        if (action === "promote") {
+          const dropSet = new Set(matchingIdx);
+          editor._tntAiRanges = tracked.filter((_, idx) => !dropSet.has(idx));
+        } else if (action === "reslot" && slotKey) {
+          const info = slotInfo(slotKey);
+          let tr = state.tr;
+          let changed = false;
+          for (const idx of matchingIdx) {
+            const r = tracked[idx];
+            const mType = marks[r.markName];
+            const from = Math.max(0, Math.min(docSize, r.pmFrom));
+            const to = Math.max(from, Math.min(docSize, r.pmTo));
+            if (!mType || to <= from) continue;
+            const colorVal = r.markName === "backgroundColor" ? bgColor(info.hex) : info.hex;
+            tr = tr.removeMark(from, to, mType);
+            tr = tr.addMark(from, to, mType.create(Cu.cloneInto({ color: colorVal }, win)));
+            r.slot = String(slotKey);
+            r.hex = info.hex;
+            changed = true;
+          }
+          if (changed) view.dispatch(tr);
+        } else if (action === "dismiss") {
+          let tr = state.tr;
+          let changed = false;
+          for (const idx of matchingIdx) {
+            const r = tracked[idx];
+            const mType = marks[r.markName];
+            const from = Math.max(0, Math.min(docSize, r.pmFrom));
+            const to = Math.max(from, Math.min(docSize, r.pmTo));
+            if (!mType || to <= from) continue;
+            tr = tr.removeMark(from, to, mType);
+            changed = true;
+          }
+          if (changed) view.dispatch(tr);
+          const dropSet = new Set(matchingIdx);
+          editor._tntAiRanges = tracked.filter((_, idx) => !dropSet.has(idx));
+        }
+        if (doc && !isDead(doc)) {
+          const msg =
+            action === "promote"
+              ? "✓ Promoted AI Zing span to manual highlight."
+              : action === "reslot"
+              ? `🎨 Re-slotted AI span to ${slotInfo(slotKey).name}.`
+              : "Dismissed AI Zing span.";
+          showInlineNotice(doc, msg, 2400);
+        }
+        return true;
+      }
+
+      const rawHtml = String(item.getNote() || "");
       const hostWin = Zotero.getMainWindow();
       const parser = new hostWin.DOMParser();
       const parsed = parser.parseFromString(`<div id="__tnt_hitl">${rawHtml}</div>`, "text/html");
@@ -4005,6 +4086,25 @@
 
   // ── Palette JSON Export / Import (100% compatible with Obsidian companion) ─
   function exportPaletteJSON() {
+    // REFI-QDA Codebook (.qdc XML): <Code ... name="..." color="#HEX">
+    if (/<Code\b[^>]*>/i.test(raw)) {
+      const qdcSlots = {};
+      const codeTagRe = /<Code\b([^>]*?)\/?\s*>/gi;
+      let qIdx = 1;
+      let cm;
+      while ((cm = codeTagRe.exec(raw)) !== null && qIdx <= 9) {
+        const attrs = cm[1] || "";
+        const nameM = /\bname\s*=\s*"([^"]+)"/i.exec(attrs) || /\bname\s*=\s*'([^']+)'/i.exec(attrs);
+        const colorM = /\bcolor\s*=\s*"(#[0-9a-f]{6})"/i.exec(attrs) || /\bcolor\s*=\s*'(#[0-9a-f]{6})'/i.exec(attrs);
+        if (!nameM || !colorM) continue;
+        const codeName = decodeBasicHtmlEntities(nameM[1].trim());
+        const hex = colorM[1].toUpperCase();
+        qdcSlots[String(qIdx++)] = { hex, name: codeName, label: codeName, enabled: true };
+      }
+      const qdcRes = finalize({ version: 1, slots: qdcSlots }, "refi-qda-qdc");
+      if (qdcRes) return qdcRes;
+    }
+
     const slots = {};
     for (const s of [...NUMERIC_SLOTS, "soft"]) {
       const info = slotInfo(s);
@@ -4097,7 +4197,7 @@
       "---",
       `# 🎨 ${title}`,
       "",
-      "> Share this codebook with colleagues or import it directly into **Taxonomy Note-Taker** or **Taxonomy PDF Triage** (Zotero & Obsidian).",
+      "> Share this codebook with colleagues or import it directly into **Taxonomy Note-Taker** or **Taxonomy Triage** (Zotero & Obsidian).",
       "",
       "| Slot | Shortcut | Swatch | Color | Name | Semantic Meaning | Shown |",
       "|---|---|---|---|---|---|---|",
@@ -4135,7 +4235,7 @@
     return [
       `<div data-schema-version="9">`,
       `<h1>🎨 ${escHtmlCodebook(title)}</h1>`,
-      `<p><em>Exported ${escHtmlCodebook(dateISO)} · Importable in Taxonomy Note-Taker &amp; Taxonomy PDF Triage (Zotero &amp; Obsidian)</em></p>`,
+      `<p><em>Exported ${escHtmlCodebook(dateISO)} · Importable in Taxonomy Note-Taker &amp; Taxonomy Triage (Zotero &amp; Obsidian)</em></p>`,
       `<table><thead><tr><th>Slot</th><th>Shortcut</th><th>Category</th><th>Hex</th><th>Semantic Meaning</th><th>Shown</th></tr></thead><tbody>${rows.join("")}</tbody></table>`,
       `<p><strong>Reloadable Machine-Readable Payload (tnt-palette-v1):</strong></p>`,
       `<pre><code>${escHtmlCodebook(JSON.stringify(payload, null, 2))}</code></pre>`,
@@ -4198,6 +4298,25 @@
       if (!parsed) continue;
       const res = finalize(parsed, parsed.palette ? "methodology-pack-html" : "codebook-html");
       if (res) return res;
+    }
+
+    // REFI-QDA Codebook (.qdc XML): <Code ... name="..." color="#HEX">
+    if (/<Code\b[^>]*>/i.test(raw)) {
+      const qdcSlots = {};
+      const codeTagRe = /<Code\b([^>]*?)\/?\s*>/gi;
+      let qIdx = 1;
+      let cm;
+      while ((cm = codeTagRe.exec(raw)) !== null && qIdx <= 9) {
+        const attrs = cm[1] || "";
+        const nameM = /\bname\s*=\s*"([^"]+)"/i.exec(attrs) || /\bname\s*=\s*'([^']+)'/i.exec(attrs);
+        const colorM = /\bcolor\s*=\s*"(#[0-9a-f]{6})"/i.exec(attrs) || /\bcolor\s*=\s*'(#[0-9a-f]{6})'/i.exec(attrs);
+        if (!nameM || !colorM) continue;
+        const codeName = decodeBasicHtmlEntities(nameM[1].trim());
+        const hex = colorM[1].toUpperCase();
+        qdcSlots[String(qIdx++)] = { hex, name: codeName, label: codeName, enabled: true };
+      }
+      const qdcRes = finalize({ version: 1, slots: qdcSlots }, "refi-qda-qdc");
+      if (qdcRes) return qdcRes;
     }
 
     const slots = {};
@@ -5125,8 +5244,13 @@
    * and colored underline (<u style="text-decoration-color: #HEX">), stripping pasted dark-mode junk.
    */
   function noteHtmlToObsidianMarkdown(html) {
-    const hostWin = Zotero.getMainWindow();
-    if (!hostWin || !html) return "";
+    const hostWin =
+      typeof Zotero !== "undefined" && Zotero.getMainWindow
+        ? Zotero.getMainWindow()
+        : typeof globalThis !== "undefined"
+        ? globalThis
+        : null;
+    if (!hostWin || typeof hostWin.DOMParser !== "function" || !html) return "";
     const parser = new hostWin.DOMParser();
     const doc = parser.parseFromString(`<div id="__tnt_md">${html}</div>`, "text/html");
     const root = doc.getElementById("__tnt_md") || doc.body;
@@ -6267,22 +6391,22 @@
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.11.0",
+        version: addonVersion || "1.12.0",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
         id: "triage",
-        label: "PDF Triage",
+        label: "Taxonomy Triage",
         active: Boolean(Zotero.TaxonomyTriage?.api),
         version: Zotero.TaxonomyTriage?.version || st?.version || "",
         tooltip: Zotero.TaxonomyTriage?.api
-          ? "Taxonomy PDF Triage active (AI Zing, PDF Triage & SVG/PDF Visual Books ready)"
-          : "Optional: install Taxonomy PDF Triage for verbatim PDF auto-highlighting, ✨ Zing & SVG/PDF Visual Books",
+          ? "Taxonomy Triage active (AI Zing, PDF Triage & SVG/PDF Visual Books ready)"
+          : "Optional: install Taxonomy Triage for verbatim PDF auto-highlighting, ✨ Zing & SVG/PDF Visual Books",
       },
     ];
     const providerSummary = st
       ? `${st.provider} (${st.model})`
-      : "Offline / Manual Mode (install Taxonomy PDF Triage for BYOK / Local Ollama AI)";
+      : "Offline / Manual Mode (install Taxonomy Triage for BYOK / Local Ollama AI)";
     return {
       companions,
       providerSummary,
@@ -6421,6 +6545,25 @@
   async function syncPaletteFromGroupStandard(libraryID = null) {
     const st = await getGroupStandardStatus(libraryID);
     if (!st.pinned) return { synced: false, reason: "No pinned lab standard in this library." };
+    // REFI-QDA Codebook (.qdc XML): <Code ... name="..." color="#HEX">
+    if (/<Code\b[^>]*>/i.test(raw)) {
+      const qdcSlots = {};
+      const codeTagRe = /<Code\b([^>]*?)\/?\s*>/gi;
+      let qIdx = 1;
+      let cm;
+      while ((cm = codeTagRe.exec(raw)) !== null && qIdx <= 9) {
+        const attrs = cm[1] || "";
+        const nameM = /\bname\s*=\s*"([^"]+)"/i.exec(attrs) || /\bname\s*=\s*'([^']+)'/i.exec(attrs);
+        const colorM = /\bcolor\s*=\s*"(#[0-9a-f]{6})"/i.exec(attrs) || /\bcolor\s*=\s*'(#[0-9a-f]{6})'/i.exec(attrs);
+        if (!nameM || !colorM) continue;
+        const codeName = decodeBasicHtmlEntities(nameM[1].trim());
+        const hex = colorM[1].toUpperCase();
+        qdcSlots[String(qIdx++)] = { hex, name: codeName, label: codeName, enabled: true };
+      }
+      const qdcRes = finalize({ version: 1, slots: qdcSlots }, "refi-qda-qdc");
+      if (qdcRes) return qdcRes;
+    }
+
     const slots = {};
     for (const p of st.pinned.slots) {
       if (!/^[1-9]$/.test(String(p.num))) continue;
@@ -6435,7 +6578,7 @@
     return { synced: true, version: st.version, packName: st.packName };
   }
 
-  // Items-pane banner (only when Taxonomy PDF Triage is absent, which shows its own banner)
+  // Items-pane banner (only when Taxonomy Triage is absent, which shows its own banner)
   const TNT_BANNER_ID = "tnt-group-standard-banner";
   const tntBannerListeners = [];
 
@@ -6564,7 +6707,7 @@
       "<p><strong>Try Every Feature Right Here in 60 Seconds (Zero Downloads Required):</strong></p>",
       "<ol>",
       "<li><p><strong>10s — Manual Palette (Alt+1..9):</strong> Select any sentence in <em>Section 1</em> below to pop up the floating 9-color palette (or press <code>Alt+6</code> for Methods, <code>Alt+4</code> for Findings, <code>Alt+7</code> for Gaps).</p></li>",
-      "<li><p><strong>25s — AI Semantic Zing (✨ Zing):</strong> Select <em>Section 2</em> (60+ chars) to surface the frosted-glass <strong>✨ Zing</strong> strip below your selection (when Taxonomy PDF Triage is installed).</p></li>",
+      "<li><p><strong>25s — AI Semantic Zing (✨ Zing):</strong> Select <em>Section 2</em> (60+ chars) to surface the frosted-glass <strong>✨ Zing</strong> strip below your selection (when Taxonomy Triage is installed).</p></li>",
       "<li><p><strong>40s — Summary Card (📊):</strong> Click the <strong>📊</strong> button on the floating palette to compile Section 3's pre-coded highlights into a structured summary block immediately!</p></li>",
       "<li><p><strong>55s — Atelier Easter Egg (Epoché!):</strong> Press <strong>Alt+Shift+E</strong> (or rapid-click the <strong>✨</strong> sparkle icon 5×) to shimmer-unlock the 4 museum-grade <strong>Atelier Visual Book Themes</strong>.</p></li>",
       "</ol>",
@@ -6959,9 +7102,51 @@
     for (const k of keys) prefObservers.push(Zotero.Prefs.registerObserver(PREF + k, refreshAll, true));
   }
 
+  // ── ResearcherSuiteRegistry bootstrap (Layer 1) ─────────────────────────────
+  function ensureZoteroSuiteRegistry() {
+    if (typeof Zotero === "undefined") return null;
+    if (!Zotero.ResearcherSuiteRegistry) {
+      const plugins = new Map();
+      Zotero.ResearcherSuiteRegistry = {
+        register(entry) {
+          if (entry && entry.id) plugins.set(entry.id, entry);
+          return entry;
+        },
+        unregister(id) {
+          return plugins.delete(id);
+        },
+        getPlugin(id) {
+          return plugins.get(id) || null;
+        },
+        list() {
+          return Array.from(plugins.values());
+        },
+      };
+    }
+    return Zotero.ResearcherSuiteRegistry;
+  }
+
+  function registerWithZoteroSuiteRegistry() {
+    const reg = ensureZoteroSuiteRegistry();
+    if (!reg || typeof reg.register !== "function") return;
+    reg.register({
+      id: "zotero-taxonomy-notetaker",
+      name: "Taxonomy Note-Taker",
+      layer: 1,
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.12.0",
+      getHealth: getSuiteHealthStatus,
+      getPalette: exportPaletteJSON,
+      applyPalette: importPaletteJSON,
+      getActions: () => [
+        { label: "🧪 Launch 60-Second Live Playground", run: () => launchLivePlaygroundNote() },
+        { label: "🔄 Sync Palette Across Suite", run: () => syncPaletteAcrossSuite() },
+      ],
+    });
+  }
+
   // ── public API / hooks ─────────────────────────────────────────────────────
-  Zotero.TaxonomyNotetaker = {
-    version: addonVersion,
+  if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.12.0",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       CURATED_FONTS,
@@ -7042,6 +7227,7 @@
         patchRegister();
         observePrefs();
         registerReaderMenu();
+        registerWithZoteroSuiteRegistry();
         await registerPrefPane();
         for (const win of Zotero.getMainWindows()) {
           addToolsMenuItem(win);
@@ -7065,6 +7251,9 @@
       },
       async onShutdown() {
         alive = false;
+        try {
+          Zotero.ResearcherSuiteRegistry?.unregister?.("zotero-taxonomy-notetaker");
+        } catch (_) {}
         unpatchRegister();
         for (const win of Zotero.getMainWindows()) {
           removeToolsMenuItem(win);
@@ -7138,4 +7327,14 @@
       },
     },
   };
+
+  if (typeof module === "object" && module && module.exports) {
+    module.exports = {
+      noteHtmlToObsidianMarkdown,
+      parseSharedTaxonomyInput,
+      rgbDistance,
+      colorDistance: rgbDistance,
+      formatSlotDotHTML,
+    };
+  }
 })();

@@ -87,7 +87,7 @@ pref("extensions.taxonomy-notetaker.bar.showPronounce", true);
 pref("extensions.taxonomy-notetaker.pronunciation.accent", "us");
 pref("extensions.taxonomy-notetaker.contextMenu.enabled", true);
 
-// ── Below-selection AI Semantic Highlighting ("Zing" Bar — unlocks passively with Taxonomy PDF Triage >= 1.8.0) ──
+// ── Below-selection AI Semantic Highlighting ("Zing" Bar — unlocks passively with Taxonomy Triage >= 1.8.0) ──
 // "full" | "pill" | "off"
 pref("extensions.taxonomy-notetaker.ai.barMode", "full");
 pref("extensions.taxonomy-notetaker.ai.minChars", 60);

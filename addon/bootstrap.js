@@ -15,9 +15,13 @@ async function startup({ id, version, rootURI }, reason) {
     ["content", "taxonomy-notetaker", rootURI + "content/"],
   ]);
 
+  try {
+    Services.obs.notifyObservers(null, "startupcache-invalidate");
+  } catch (_) {}
+
   const ctx = { rootURI, addonID: id, addonVersion: version };
   Services.scriptloader.loadSubScript(
-    `${rootURI}content/taxonomy-notetaker.js`,
+    `${rootURI}content/taxonomy-notetaker.js?v=${encodeURIComponent(version || "1.12.0")}`,
     ctx
   );
   await Zotero.TaxonomyNotetaker?.hooks?.onStartup();
@@ -35,12 +39,18 @@ async function shutdown({ id, version, rootURI }, reason) {
   if (reason === APP_SHUTDOWN) {
     return;
   }
-  await Zotero.TaxonomyNotetaker?.hooks?.onShutdown();
-  delete Zotero.TaxonomyNotetaker;
-
-  if (chromeHandle) {
-    chromeHandle.destruct();
-    chromeHandle = null;
+  try {
+    await Zotero.TaxonomyNotetaker?.hooks?.onShutdown();
+  } catch (e) {
+    if (typeof Zotero !== "undefined" && Zotero.logError) Zotero.logError(e);
+  } finally {
+    if (typeof Zotero !== "undefined") delete Zotero.TaxonomyNotetaker;
+    if (chromeHandle) {
+      try {
+        chromeHandle.destruct();
+      } catch (_) {}
+      chromeHandle = null;
+    }
   }
 }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.0 · 2026-12-20
+
+- **Layer 1 `Zotero.ResearcherSuiteRegistry` integration (`addon/content/taxonomy-notetaker.js`):** Self-bootstraps `Zotero.ResearcherSuiteRegistry` when absent and registers/unregisters `zotero-taxonomy-notetaker` (`layer: 1`, `getHealth`, `getPalette`, `applyPalette`, `getActions`).
+- **Atomic ProseMirror HITL AI Zing (`applyProseMirrorZingMatches` + `handleAiSpanAction`):** Tracks applied Zing ranges on `editor._tntAiRanges` so `promote`, `reslot`, and `dismiss` run inside single atomic ProseMirror transactions when the editor is live (preserving `DOMParser` fallback otherwise).
+- **REFI-QDA `.qdc` Palette Import (`parseSharedTaxonomyInput`):** Recognizes `<Code name="..." color="#HEX">` XML codebooks alongside JSON, `tnt-palette-v1`, Methodology Packs, and Markdown tables.
+- **Bootstrap hardening (`addon/bootstrap.js`):** Invalidates startup cache, cache-busts `loadSubScript` with `?v=<version>`, and wraps `shutdown()` cleanup in `try / catch / finally`.
+- **Canonical naming & unit test suite:** Replaced remaining user-facing `"Taxonomy PDF Triage"` labels with **`Taxonomy Triage`** (keeping `zotero-taxonomy-triage@asstrole` and `tpt-*` prefs intact), exported pure helpers cleanly under `module.exports`, and added `test/notetaker.test.js`.
+
+## 1.11.2 · 2026-12-19
+
+- **Zotero 8–10 manifest compatibility:** Declared `"strict_min_version": "6.999"` and `"strict_max_version": "10.*"`.
+
 ## 1.11.1 · 2026-12-18
 
 - **🐛 Fixed Flatpak / Linux Portal Hang on PDF Digest `zotero://` Jump Links (`addon/content/taxonomy-notetaker.js`):** Handled `zotero://open-pdf/...` and `zotero://select/...` URIs strictly in-process via `Zotero.Reader.open()` / `ZoteroPane.selectItem()` (with Group Library resolution) instead of passing them to `Zotero.launchURL()`, preventing OS protocol re-entry deadlocks.
