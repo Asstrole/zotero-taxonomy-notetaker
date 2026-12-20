@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1 · 2026-12-20
+
+- **Unified `Zotero.ResearcherSuiteRegistry` contract (`addon/content/taxonomy-notetaker.js`):** Bootstraps canonical `registerPlugin` / `unregisterPlugin` / `getPlugin` / `listPlugins` methods alongside legacy `register` / `unregister` / `list` aliases, and calls `registerPlugin || register` / `unregisterPlugin || unregister` when attaching to an existing registry.
+
 ## 1.12.0 · 2026-12-20
 
 - **Layer 1 `Zotero.ResearcherSuiteRegistry` integration (`addon/content/taxonomy-notetaker.js`):** Self-bootstraps `Zotero.ResearcherSuiteRegistry` when absent and registers/unregisters `zotero-taxonomy-notetaker` (`layer: 1`, `getHealth`, `getPalette`, `applyPalette`, `getActions`).

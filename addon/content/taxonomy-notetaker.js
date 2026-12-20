@@ -7107,20 +7107,21 @@
     if (typeof Zotero === "undefined") return null;
     if (!Zotero.ResearcherSuiteRegistry) {
       const plugins = new Map();
+      const registerPlugin = (entry) => {
+        if (entry && entry.id) plugins.set(entry.id, entry);
+        return entry;
+      };
+      const unregisterPlugin = (id) => plugins.delete(id);
+      const getPlugin = (id) => plugins.get(id) || null;
+      const listPlugins = () => Array.from(plugins.values());
       Zotero.ResearcherSuiteRegistry = {
-        register(entry) {
-          if (entry && entry.id) plugins.set(entry.id, entry);
-          return entry;
-        },
-        unregister(id) {
-          return plugins.delete(id);
-        },
-        getPlugin(id) {
-          return plugins.get(id) || null;
-        },
-        list() {
-          return Array.from(plugins.values());
-        },
+        registerPlugin,
+        unregisterPlugin,
+        getPlugin,
+        listPlugins,
+        register: registerPlugin,
+        unregister: unregisterPlugin,
+        list: listPlugins,
       };
     }
     return Zotero.ResearcherSuiteRegistry;
@@ -7128,12 +7129,14 @@
 
   function registerWithZoteroSuiteRegistry() {
     const reg = ensureZoteroSuiteRegistry();
-    if (!reg || typeof reg.register !== "function") return;
-    reg.register({
+    if (!reg) return;
+    const registerFn = reg.registerPlugin || reg.register;
+    if (typeof registerFn !== "function") return;
+    registerFn.call(reg, {
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.12.0",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.12.1",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -7146,7 +7149,7 @@
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.12.0",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.12.1",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       CURATED_FONTS,
@@ -7252,7 +7255,9 @@
       async onShutdown() {
         alive = false;
         try {
-          Zotero.ResearcherSuiteRegistry?.unregister?.("zotero-taxonomy-notetaker");
+          const reg = Zotero.ResearcherSuiteRegistry;
+          const unregisterFn = reg && (reg.unregisterPlugin || reg.unregister);
+          if (typeof unregisterFn === "function") unregisterFn.call(reg, "zotero-taxonomy-notetaker");
         } catch (_) {}
         unpatchRegister();
         for (const win of Zotero.getMainWindows()) {
