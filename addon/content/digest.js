@@ -368,6 +368,18 @@ window.TaxonomyNotetakerDigest = (function () {
 
   function init() {
     io = window.arguments && window.arguments[0] ? window.arguments[0] : {};
+    if (document.documentElement) {
+      let th = "dark";
+      try {
+        if (window.AporiaPipelineGuideZotero && typeof window.AporiaPipelineGuideZotero.detectTheme === "function") {
+          th = window.AporiaPipelineGuideZotero.detectTheme(document);
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+          th = "light";
+        }
+      } catch (_) {}
+      document.documentElement.setAttribute("data-theme", th);
+      document.documentElement.style.colorScheme = th;
+    }
     const noteCount = Array.isArray(io.noteItems) ? io.noteItems.length : 0;
     const pdfCount = Array.isArray(io.pdfItems) ? io.pdfItems.length : 0;
     sourceMode = io.initialSource || (noteCount ? "note" : pdfCount ? "pdf" : "note");
