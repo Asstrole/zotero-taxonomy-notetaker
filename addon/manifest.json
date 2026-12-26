@@ -14,7 +14,7 @@
       "id": "zotero-taxonomy-notetaker@asstrole",
       "update_url": "https://raw.githubusercontent.com/Asstrole/zotero-taxonomy-notetaker/main/update.json",
       "strict_min_version": "6.999",
-      "strict_max_version": "10.*"
+      "strict_max_version": "11.*"
     }
   }
 }

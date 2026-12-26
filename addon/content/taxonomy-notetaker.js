@@ -5613,10 +5613,10 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
               Zotero.getMainWindow()?.focus?.();
               return true;
             }
-            const mainWin = Zotero.getMainWindow();
-            if (mainWin?.ZoteroPane && typeof mainWin.ZoteroPane.selectItem === "function") {
-              await mainWin.ZoteroPane.selectItem(target.id);
-              mainWin.focus?.();
+            const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
+            if (zp && typeof zp.selectItem === "function") {
+              await zp.selectItem(target.id);
+              (zp.document?.defaultView || Zotero.getMainWindow?.())?.focus?.();
               return true;
             }
           } catch (e) {
@@ -6757,8 +6757,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       }
     };
 
-    const mainWin = Zotero.getMainWindow();
-    const zp = mainWin && mainWin.ZoteroPane;
+    const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
 
     if (scope === "selected" && zp) {
       const selected = zp.getSelectedItems() || [];
@@ -8799,11 +8798,11 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
     let arr = [];
     if (Array.isArray(itemsOrScope) && itemsOrScope.length) arr = itemsOrScope;
     else {
-      const win = Zotero.getMainWindow();
-      const sel = win?.ZoteroPane?.getSelectedItems?.() || [];
+      const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
+      const sel = zp?.getSelectedItems?.() || [];
       if (sel.length) arr = sel;
       else {
-        const col = getActiveZoteroCollection(win?.ZoteroPane);
+        const col = getActiveZoteroCollection(zp);
         if (col && typeof col.getChildItems === "function") arr = col.getChildItems() || [];
       }
     }
@@ -8904,15 +8903,16 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
   }
 
   async function openDigestForCollectionOrLibrary(collectionOrNull, opts = {}) {
-    const win = opts.win || Zotero.getMainWindow();
-    const col = collectionOrNull || getActiveZoteroCollection(win?.ZoteroPane) || null;
+    const zp = (opts.win && opts.win.ZoteroPane) || Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
+    const win = opts.win || zp?.document?.defaultView || Zotero.getMainWindow();
+    const col = collectionOrNull || getActiveZoteroCollection(zp) || null;
     let items = [];
     let scopeTitle = "Library Digest";
     if (col && typeof col.getChildItems === "function") {
       items = col.getChildItems() || [];
       scopeTitle = col.name || "Collection";
     } else {
-      const sel = win?.ZoteroPane?.getSelectedItems?.() || [];
+      const sel = zp?.getSelectedItems?.() || [];
       if (sel.length) {
         items = sel;
         scopeTitle = sel.length === 1 ? (sel[0].getField?.("title") || "Selected Item") : `Selected (${sel.length} items)`;

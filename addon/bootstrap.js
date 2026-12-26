@@ -45,12 +45,18 @@ async function startup({ id, version, rootURI }, reason) {
       msg
     );
   };
+  const loadSubScriptSafe = (url, target) => {
+    if (typeof Services.scriptloader.loadSubScriptWithOptions === "function") {
+      return Services.scriptloader.loadSubScriptWithOptions(url, { target, allowUnsafeURL: true });
+    }
+    return Services.scriptloader.loadSubScript(url, target);
+  };
   const loadFresh = (relPath, target) => {
     try {
-      Services.scriptloader.loadSubScript(`${rootURI}${relPath}${verQ}`, target);
+      loadSubScriptSafe(`${rootURI}${relPath}${verQ}`, target);
     } catch (err) {
       if (!isUriLoadError(err)) throw err;
-      Services.scriptloader.loadSubScript(`${rootURI}${relPath}`, target);
+      loadSubScriptSafe(`${rootURI}${relPath}`, target);
     }
   };
 

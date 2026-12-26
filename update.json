@@ -5,11 +5,11 @@
         {
           "version": "1.16.0",
           "update_link": "https://github.com/Asstrole/zotero-taxonomy-notetaker/releases/download/v1.16.0/zotero-taxonomy-notetaker.xpi",
-          "update_hash": "sha512:3ba14474ad9d5a5fcc24967ce89934086e1d897b4f614a5b247acb5268a7524a585350b2de0a9431446b57e83e39a266536a41729c162ef5bfff1e5257bc1657",
+          "update_hash": "sha512:42e5e6a8749f0a79572fb0f23bdfaa31061c030fac4828a6e31e516bf091471b43da460cda424792ab9263285f3d7cd72590da83fda8a48afb646d785b34ed2c",
           "applications": {
             "zotero": {
               "strict_min_version": "6.999",
-              "strict_max_version": "10.*"
+              "strict_max_version": "11.*"
             }
           }
         }

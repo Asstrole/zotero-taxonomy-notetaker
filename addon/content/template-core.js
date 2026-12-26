@@ -63,8 +63,45 @@
     unwrapItemData: (item) => (item && item.data) || item || {},
     cleanAnnotationText: (str) => String(str == null ? "" : str).replace(/\u0000/g, "").trim(),
     extractYear: (dateStr) => {
-      const m = /\b(1[5-9]\d{2}|20\d{2})\b/.exec(String(dateStr || ""));
-      return m ? m[1] : "";
+      const raw = String(dateStr || "").trim();
+      if (!raw) return "";
+      const qm = /^([\"“'])([\s\S]+?)([\"”'])$/.exec(raw);
+      if (qm && ((qm[1] === qm[3]) || (qm[1] === "“" && qm[3] === "”"))) return qm[2].replace(/\s+/g, " ").trim();
+      const bceM = /^\s*(ca?\.?|circa|~)?\s*(\d{1,4})(?:\s*[–\-/]\s*(\d{1,4}))?\s*(b\.?\s*c\.?\s*e?\.?)\s*$/i.exec(raw);
+      if (bceM) {
+        const pref = bceM[1] ? (bceM[1].trim() === "~" ? "~" : "ca. ") : "";
+        return pref + parseInt(bceM[2], 10) + (bceM[3] ? ("–" + parseInt(bceM[3], 10)) : "") + " " + (/e/i.test(bceM[4]) ? "BCE" : "BC");
+      }
+      const rngM = /^\s*(ca?\.?|circa|~)?\s*(\d{3,4})\s*([–\-/])\s*(\d{2,4})\s*$/i.exec(raw);
+      if (rngM) {
+        const y1 = parseInt(rngM[2], 10);
+        if (rngM[4].length === rngM[2].length && parseInt(rngM[4], 10) >= y1) {
+          return (rngM[1] ? (rngM[1].trim() === "~" ? "~" : "ca. ") : "") + y1 + "–" + parseInt(rngM[4], 10);
+        }
+        if (rngM[2].length === 4 && rngM[4].length === 2 && (rngM[3] === "–" || parseInt(rngM[4], 10) > 12)) {
+          const y2 = parseInt(rngM[2].slice(0, 2) + rngM[4], 10);
+          if (y2 >= y1) return (rngM[1] ? (rngM[1].trim() === "~" ? "~" : "ca. ") : "") + y1 + "–" + (rngM[3] === "–" ? rngM[4] : y2);
+        }
+      }
+      const approxM = /^\s*(ca?\.?|circa|~)\s*(\d{3,4})(\?)?\s*$/i.exec(raw);
+      if (approxM) return (approxM[1].trim() === "~" ? "~" : "ca. ") + parseInt(approxM[2], 10) + (approxM[3] || "");
+      const m4 = /(?:^|\D)(\d{4})(?=\D|$)/.exec(raw);
+      if (m4) return m4[1];
+      const m3 = /^\s*(\d{3})\s*$/.exec(raw);
+      return m3 ? m3[1] : "";
+    },
+    extractOriginalDate: (d) => {
+      const obj = (d && d.data) || d || {};
+      const direct = String(obj.originalDate || "").trim();
+      if (direct) return FALLBACK_CORE.extractYear(direct) || direct;
+      if (obj.extra) {
+        const em = /(?:^|\n)\s*(?:Original Date|orig-date)\s*:\s*([^\r\n]+)/i.exec(String(obj.extra));
+        if (em && em[1].trim()) {
+          const rawOrig = em[1].trim();
+          return FALLBACK_CORE.extractYear(rawOrig) || rawOrig;
+        }
+      }
+      return "";
     },
     extractDoi: (d) => {
       const obj = (d && d.data) || d || {};
@@ -107,7 +144,9 @@
           : lasts.length === 2
             ? lasts[0] + " & " + lasts[1]
             : lasts[0] + " et al.";
-      const yr = FALLBACK_CORE.extractYear(obj.date) || "n.d.";
+      const pubYr = FALLBACK_CORE.extractYear(obj.date) || "";
+      const origYr = FALLBACK_CORE.extractOriginalDate(obj) || "";
+      const yr = (origYr && pubYr && origYr !== pubYr) ? (origYr + "/" + pubYr) : (pubYr || origYr || "n.d.");
       return authorPart + " (" + yr + ")";
     },
     resolveCitationKey: (d) => {
@@ -118,12 +157,13 @@
         const m = /(?:^|\n)Citation Key:\s*([^\s\r\n]+)/i.exec(String(obj.extra));
         if (m) return m[1].trim();
       }
-      const yr = FALLBACK_CORE.extractYear(obj.date) || "";
+      const rawYr = FALLBACK_CORE.extractYear(obj.date) || "";
+      const yrTok = (/^\d+\s*bc/i.test(rawYr) ? rawYr.toLowerCase().replace(/[^a-z0-9]/g, "") : (/\b(\d{3,4})\b/.exec(rawYr)?.[1] || rawYr.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12)));
       const creators = Array.isArray(obj.creators) ? obj.creators : [];
       const firstLast = creators.length && (creators[0].lastName || creators[0].name)
         ? String(creators[0].lastName || creators[0].name).toLowerCase().replace(/[^a-z0-9]/g, "")
         : "";
-      return (firstLast ? firstLast + yr : "") || String(obj.key || "source").toLowerCase();
+      return (firstLast ? firstLast + yrTok : "") || String(obj.key || "source").toLowerCase();
     },
     sanitizeFilename: (name, maxLen) => {
       const lim = Number(maxLen) > 20 ? Number(maxLen) : 110;
@@ -706,6 +746,7 @@
     const s = String(style || "apa7").toLowerCase();
     const title = core.cleanAnnotationText(d.title || "Untitled Source") || "Untitled Source";
     const year = core.extractYear(d.date) || "n.d.";
+    const origYear = typeof core.extractOriginalDate === "function" ? core.extractOriginalDate(d) : "";
     const pub = core.cleanAnnotationText(d.publicationTitle || d.bookTitle || d.proceedingsTitle || d.websiteTitle || "");
     const vol = String(d.volume || "").trim();
     const issue = String(d.issue || "").trim();
@@ -773,6 +814,7 @@
     }
     if (doi) out += " https://doi.org/" + doi;
     else if (url) out += " " + url;
+    if (origYear && origYear !== year) out += " (Original work published " + origYear + ")";
     return out;
   }
 
