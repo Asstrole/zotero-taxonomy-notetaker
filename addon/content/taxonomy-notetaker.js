@@ -1805,6 +1805,52 @@
         { sep: true },
         { kind: "key-img", icon: "🎨", name: "Compact Color Key Card (Image)", sub: "Visual legend of your active palette" },
         { kind: "key-table", icon: "📋", name: "Color Key Table (HTML)", sub: "Editable shortcut & semantic meaning table" },
+        { sep: true },
+        {
+          kind: "tool-recolor",
+          icon: "🔄",
+          name: "Batch Recolor Note Marks…",
+          sub: "Swap all highlights/text/underlines from one slot to another",
+          runTool: async () => {
+            const fromIn = { value: "1" };
+            const toIn = { value: "2" };
+            if (!Services.prompt.prompt(win, "Batch Recolor Note Marks (Step 1/2)", "Source slot number (1–9):", fromIn, null, {})) return;
+            if (!Services.prompt.prompt(win, "Batch Recolor Note Marks (Step 2/2)", "Target slot number (1–9):", toIn, null, {})) return;
+            const sFrom = slotInfo(String(fromIn.value || "").trim());
+            const sTo = slotInfo(String(toIn.value || "").trim());
+            if (!sFrom?.hex || !sTo?.hex || sFrom.hex === sTo.hex || !_notetakerCore?.applyBatchRecolorToText) return;
+            const noteItem = editor?._item;
+            if (!noteItem || !noteItem.isNote?.() || !guardLibraryWrite(noteItem.libraryID, { doc, what: "batch recolor" })) return;
+            const res = _notetakerCore.applyBatchRecolorToText(String(noteItem.getNote() || ""), {
+              mode: "recolor",
+              fromHex: sFrom.hex,
+              toHex: sTo.hex,
+              targets: { text: true, highlight: true, underline: true, subcode: true },
+            });
+            if (res && res.changed && typeof res.text === "string") {
+              noteItem.setNote(res.text);
+              await noteItem.saveTx();
+            }
+          },
+        },
+        {
+          kind: "tool-contrast",
+          icon: "♿",
+          name: "WCAG Palette Contrast Audit…",
+          sub: "Inspect active 9-slot palette contrast in Dark & Light themes",
+          runTool: async () => {
+            const audit = auditPaletteContrast();
+            const sum = audit?.summary || {};
+            const rows = (audit?.slots || [])
+              .map((r) => `Slot ${r.num} (${r.name} ${r.hex}): Dark ${r.darkRatio || "?"}:1 · Light ${r.lightRatio || "?"}:1`)
+              .join("\n");
+            Services.prompt.alert(
+              win,
+              "WCAG 2.1 AA Palette Contrast Audit",
+              `Enabled slots: ${sum.enabledCount || 0} · Dark AA Pass: ${sum.darkTextPassAA || 0} · Light AA Pass: ${sum.lightTextPassAA || 0}\n\n${rows}`
+            );
+          },
+        },
       ];
       for (const sp of specs) {
         if (sp.sep) {
@@ -1833,6 +1879,10 @@
           stop(e);
           const pickedTheme = cardThemeChoice;
           hide();
+          if (typeof sp.runTool === "function") {
+            await sp.runTool();
+            return;
+          }
           await insertTaxonomyCardInEditor(editor, sp.kind, { theme: pickedTheme });
         });
         cardPop.appendChild(btn);
@@ -2219,6 +2269,43 @@
           if (selText) pronounceText(selText, pron, win);
         });
         bar.appendChild(pron);
+      }
+
+      // Organon Workflow Capture Cart button (1-click redacted screenshot capture inside Zotero Reader / Note Editor)
+      const mainWinRef = Zotero.getMainWindow?.() || win;
+      const pgzBar =
+        win?.AporiaPipelineGuideZotero ||
+        mainWinRef?.AporiaPipelineGuideZotero ||
+        Zotero?.AporiaPipelineGuideZotero ||
+        null;
+      if (pgzBar && typeof pgzBar.openZoteroCaptureCartDrawer === "function") {
+        const hostDoc = mainWinRef?.document || doc;
+        if (typeof pgzBar.bindF4DoctorShortcut === "function") {
+          pgzBar.bindF4DoctorShortcut(win, hostDoc, {
+            cssUri: rootURI + "content/pipeline-guide-zotero.css",
+            stageId: "l1",
+            sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+            sourcePluginName: "Taxonomy Note-Taker (Zotero)",
+          });
+        }
+        const cartTool = doc.createElement("button");
+        cartTool.type = "button";
+        cartTool.className = `${NS}-tool ${NS}-cart-btn`;
+        const st = typeof pgzBar.getZoteroCaptureCartStore === "function" ? pgzBar.getZoteroCaptureCartStore(mainWinRef) : null;
+        const cnt = st && Array.isArray(st.items) ? st.items.length : 0;
+        cartTool.textContent = cnt > 0 ? `🛒${cnt}` : "🛒";
+        cartTool.title = `Organon Capture Cart (${cnt}/12) — Capture & redact Zotero Reader / Note screenshots`;
+        cartTool.addEventListener("click", (e) => {
+          stop(e);
+          pgzBar.openZoteroCaptureCartDrawer(hostDoc, {
+            toggle: true,
+            cssUri: rootURI + "content/pipeline-guide-zotero.css",
+            stageId: "l1",
+            sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+            sourcePluginName: "Taxonomy Note-Taker (Zotero)",
+          });
+        });
+        bar.appendChild(cartTool);
       }
 
       // Dock mode cycle toggle (Floating / Left Edge Rail / Right Edge Rail)
@@ -4379,25 +4466,6 @@
 
   // ── Palette JSON Export / Import (100% compatible with Obsidian companion) ─
   function exportPaletteJSON() {
-    // REFI-QDA Codebook (.qdc XML): <Code ... name="..." color="#HEX">
-    if (/<Code\b[^>]*>/i.test(raw)) {
-      const qdcSlots = {};
-      const codeTagRe = /<Code\b([^>]*?)\/?\s*>/gi;
-      let qIdx = 1;
-      let cm;
-      while ((cm = codeTagRe.exec(raw)) !== null && qIdx <= 9) {
-        const attrs = cm[1] || "";
-        const nameM = /\bname\s*=\s*"([^"]+)"/i.exec(attrs) || /\bname\s*=\s*'([^']+)'/i.exec(attrs);
-        const colorM = /\bcolor\s*=\s*"(#[0-9a-f]{6})"/i.exec(attrs) || /\bcolor\s*=\s*'(#[0-9a-f]{6})'/i.exec(attrs);
-        if (!nameM || !colorM) continue;
-        const codeName = decodeBasicHtmlEntities(nameM[1].trim());
-        const hex = colorM[1].toUpperCase();
-        qdcSlots[String(qIdx++)] = { hex, name: codeName, label: codeName, enabled: true };
-      }
-      const qdcRes = finalize({ version: 1, slots: qdcSlots }, "refi-qda-qdc");
-      if (qdcRes) return qdcRes;
-    }
-
     const slots = {};
     for (const s of [...NUMERIC_SLOTS, "soft"]) {
       const info = slotInfo(s);
@@ -5353,6 +5421,34 @@
         });
         copyStr(formatted.markdown);
       },
+      onStageShareKit: async (filtered, srcMode, dlgWin) => {
+        const bridge = getTriageBridge();
+        if (!bridge || typeof bridge.stageAssetsInShareKit !== "function") {
+          throw new Error("Enable Taxonomy Triage to stage digests into the Colleague Share Kit Cart.");
+        }
+        const groups = groupDigestItems(filtered);
+        const formatted = formatTaxonomySummary(groups, {
+          title,
+          headingPrefix: srcMode === "pdf" ? "Taxonomy Summary" : "Taxonomy Digest",
+          subtitle: srcMode === "pdf" ? "PDF Annotations" : "",
+        });
+        const dateISO = new Date().toISOString().slice(0, 10);
+        const slug = String(title || "Taxonomy_Digest").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
+        await bridge.stageAssetsInShareKit(
+          [
+            {
+              id: `ext_digest_${slug}_${dateISO}`,
+              title: `Taxonomy Digest — ${title || "Coded Passages"}`,
+              fileName: `Taxonomy_Digest_${slug}_${dateISO}.md`,
+              ext: ".md",
+              content: formatted.markdown,
+              tags: ["#taxonomy-digest", "#coded-passages"],
+            },
+          ],
+          { parentWin: dlgWin || parentWin, openShareTab: true }
+        );
+        return `Staged ${filtered.length} coded passage(s) into Colleague Share Kit Cart.`;
+      },
       onCreateSummaryNote: async (filtered, srcMode) => {
         const groups = groupDigestItems(filtered);
         const formatted = formatTaxonomySummary(groups, {
@@ -5387,12 +5483,17 @@
         }
         if (editor) {
           const groups = groupDigestItems(filtered);
+          const editorLight = Boolean(
+            editor._iframeWindow &&
+            typeof editor._iframeWindow.matchMedia === "function" &&
+            editor._iframeWindow.matchMedia("(prefers-color-scheme: light)").matches
+          );
           const rendered = renderVisualSummaryCardSVG({
             title: title || "Taxonomy Summary",
             groups,
-            theme: isDarkMode(editor._iframeWindow) ? "dark" : "light",
+            theme: editorLight ? "light" : "dark",
           });
-          await embedSvgCardInEditor(editor, rendered, `Taxonomy Summary Card — ${title || "Digest"}`);
+          await insertSvgCardAsEmbeddedImage(editor, rendered, `Taxonomy Summary Card — ${title || "Digest"}`);
           return `Embedded Offline Visual Summary Card (${filtered.length} passages) into note.`;
         }
         const groups = groupDigestItems(filtered);
@@ -8916,7 +9017,7 @@
     if (_notetakerCore && typeof _notetakerCore.convertObsidianMarkdownToZoteroHtml === "function") {
       const slotColors = {};
       try {
-        const pal = typeof loadPalette === "function" ? loadPalette() : [];
+        const pal = NUMERIC_SLOTS.map((s) => Object.assign({ num: s }, slotInfo(s)));
         for (const sl of pal || []) {
           if (sl && sl.num && sl.hex) slotColors[String(sl.num)] = sl.hex;
         }

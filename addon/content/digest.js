@@ -534,6 +534,20 @@ window.TaxonomyNotetakerDigest = (function () {
       }
     });
 
+    el("tnt-dig-share-kit")?.addEventListener("click", async () => {
+      if (!currentFiltered.length) return showStatus("No passages to stage into Share Kit.", true);
+      if (typeof io.onStageShareKit === "function") {
+        try {
+          const msg = await io.onStageShareKit(currentFiltered, sourceMode, window);
+          showStatus(msg || `Staged ${currentFiltered.length} passage(s) into Colleague Share Kit Cart.`);
+        } catch (e) {
+          showStatus(`Share Kit staging failed: ${e.message || e}`, true);
+        }
+      } else {
+        showStatus("Enable Taxonomy Triage to stage passages into the Colleague Share Kit Cart.", true);
+      }
+    });
+
     el("tnt-dig-close")?.addEventListener("click", () => window.close());
 
     // Keyboard-only digest navigation: j/k navigate, 1..9 toggle slot, 0 reset all, Enter jump, c copy, Esc close
