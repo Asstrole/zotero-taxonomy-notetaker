@@ -14,7 +14,7 @@
  *
  * License: MIT
  */
-/* global Zotero, Services, Components, rootURI, addonID, addonVersion */
+/* global Zotero, Services, Components, rootURI, addonID, addonVersion, TagTreeCore, NotetakerCore */
 "use strict";
 
 (function () {
@@ -28,6 +28,7 @@
   const STYLE_ID = `${NS}-style`;
   const GFONT_ID = `${NS}-gfont`;
   const BAR_ID = `${NS}-bar`;
+  const AA_ORB_ID = `${NS}-aa-orb`;
   const AI_BAR_ID = `${NS}-ai-bar`;
   const AI_PREVIEW_ID = `${NS}-ai-preview-card`;
   const FMT_POP_ID = `${NS}-fmt-popover`;
@@ -39,6 +40,40 @@
   const MENU_CLASS = `${NS}-menu`;
   const TOOLS_ITEM_ID = `${NS}-tools-batch-item`;
   const TOOLS_PLAYGROUND_ID = `${NS}-tools-playground-item`;
+  const TOOLS_TAG_TREE_ID = `${NS}-tools-tag-tree-item`;
+  const _tagTreeCore = (function () {
+    if (typeof TagTreeCore !== "undefined" && TagTreeCore) return TagTreeCore;
+    if (typeof globalThis !== "undefined" && globalThis.TagTreeCore) return globalThis.TagTreeCore;
+    if (typeof require === "function") {
+      try {
+        return require("./tag-tree-core.js");
+      } catch (_) {}
+    }
+    return null;
+  })();
+  const _notetakerCore = (function () {
+    if (typeof NotetakerCore !== "undefined" && NotetakerCore) return NotetakerCore;
+    if (typeof globalThis !== "undefined" && globalThis.TaxonomyNotetakerCore) return globalThis.TaxonomyNotetakerCore;
+    if (typeof require === "function") {
+      try {
+        return require("./notetaker-core.js");
+      } catch (_) {}
+    }
+    return null;
+  })();
+  const _templateCore = (function () {
+    if (typeof TemplateCore !== "undefined" && TemplateCore) return TemplateCore;
+    if (typeof globalThis !== "undefined" && globalThis.TaxonomyZoteroTemplateCore) return globalThis.TaxonomyZoteroTemplateCore;
+    if (typeof require === "function") {
+      try {
+        return require("./template-core.js");
+      } catch (_) {}
+    }
+    return null;
+  })();
+  let _copiedAnnotationAnchor = null;
+  let readerViewHandler = null;
+  const colMenuListeners = [];
   const HEX_RE = /^#[0-9a-f]{6}$/i;
   const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -255,8 +290,8 @@
   let activePronAudio = null;
   let systemFontsCache = null;
   let systemFontsLower = null;
-  let origRegister = null;
-  let patchedRegister = null;
+  let _editorRegisterSubscriber = null;
+  const _openDialogs = new Set();
   let alive = false;
   let lastAppliedAction = null;
   let stickyPainterAction = null;
@@ -1133,6 +1168,7 @@
       const rgbStr = `rgb(${r}, ${g}, ${b})`;
       const hexLower = info.hex.toLowerCase();
       boxCSS +=
+        `.primary-editor blockquote[data-tnt-slot="${s}"],\n` +
         `.primary-editor blockquote:has(h2 span[style*="${hexLower}" i]),\n` +
         `.primary-editor blockquote:has(h2 span[style*="${rgbStr}" i]) {\n` +
         `  border-left: 4px solid ${info.hex};\n` +
@@ -1168,10 +1204,35 @@
 #${BAR_ID} {
   position: fixed; z-index: 2147483000; display: none; align-items: center; gap: 3px;
   padding: 4px 7px; border-radius: 999px; user-select: none; -moz-user-select: none;
-  background: rgba(250, 250, 252, 0.97); border: 1px solid rgba(0, 0, 0, 0.14);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); font: 11px/1 system-ui, sans-serif;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 18px rgba(15, 23, 42, 0.16);
+  font: 11px/1 system-ui, sans-serif;
 }
 #${BAR_ID}.${NS}-visible { display: inline-flex; }
+#${AA_ORB_ID} {
+  position: fixed; z-index: 2147483000; display: none; align-items: center; justify-content: center;
+  width: 30px; height: 30px; min-width: 30px; min-height: 30px; padding: 0; margin: 0;
+  border-radius: 50%; cursor: pointer; user-select: none; -moz-user-select: none;
+  background: rgba(250, 250, 252, 0.97); border: 1px solid rgba(109, 40, 217, 0.45);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18), 0 0 10px rgba(124, 58, 237, 0.16);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+#${AA_ORB_ID}.${NS}-visible { display: inline-flex; }
+#${AA_ORB_ID}:hover {
+  transform: scale(1.08); border-color: #7c3aed;
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.3);
+}
+#${BAR_ID}.${NS}-rail-left, #${BAR_ID}.${NS}-rail-right {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
+  top: 50%; transform: translateY(-50%); width: 38px; padding: 6px 4px;
+  border-radius: 12px; max-height: calc(100vh - 76px); overflow-y: auto; overflow-x: hidden;
+}
+#${BAR_ID}.${NS}-rail-left { left: 4px; right: auto; }
+#${BAR_ID}.${NS}-rail-right { right: 4px; left: auto; }
+#${BAR_ID}.${NS}-rail-collapsed { width: 24px; padding: 4px 2px; }
+#${BAR_ID}.${NS}-rail-left .${NS}-modes, #${BAR_ID}.${NS}-rail-right .${NS}-modes { flex-direction: column; border-radius: 10px; }
+#${BAR_ID}.${NS}-rail-left .${NS}-sep, #${BAR_ID}.${NS}-rail-right .${NS}-sep { width: 22px; height: 1px; margin: 2px 0; }
 #${BAR_ID} .${NS}-modes {
   display: inline-flex; align-items: center; gap: 1px; padding: 1px;
   border-radius: 999px; background: rgba(0, 0, 0, 0.06);
@@ -1402,7 +1463,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  #${BAR_ID} { background: rgba(30, 32, 38, 0.97); border-color: #484c58; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
+  #${BAR_ID} { background: linear-gradient(180deg, rgba(17, 25, 42, 0.97) 0%, rgba(10, 15, 27, 0.99) 100%); border-color: rgba(245, 158, 11, 0.38); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(2, 6, 23, 0.58); }
+  #${AA_ORB_ID} { background: linear-gradient(180deg, rgba(17, 25, 42, 0.97) 0%, rgba(10, 15, 27, 0.99) 100%); border-color: rgba(139, 92, 246, 0.56); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 12px rgba(124, 58, 237, 0.24); }
+  #${AA_ORB_ID}:hover { border-color: #8b5cf6; background: rgba(124, 58, 237, 0.24); }
   #${BAR_ID} .${NS}-modes { background: rgba(255, 255, 255, 0.07); }
   #${BAR_ID} .${NS}-mode-btn { color: #a8adb8; }
   #${BAR_ID} .${NS}-mode-btn:hover { color: #fff; }
@@ -1413,8 +1476,8 @@
   #${BAR_ID} .${NS}-tool { color: #e2e4e9; }
   #${BAR_ID} .${NS}-tool:hover, #${BAR_ID} .${NS}-tool.${NS}-active { background: rgba(255, 255, 255, 0.12); }
   #${FMT_POP_ID}, #${CARD_POP_ID}, #${FONT_POP_ID} {
-    background: rgba(33, 35, 42, 0.98); color: #e4e6ec;
-    border-color: #484c58; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+    background: linear-gradient(180deg, rgba(17, 25, 42, 0.98) 0%, rgba(10, 15, 27, 0.99) 100%); color: #e4e6ec;
+    border-color: rgba(245, 158, 11, 0.32); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 12px 32px rgba(2, 6, 23, 0.65);
   }
   #${CARD_POP_ID} { border-color: rgba(56, 189, 248, 0.38); }
   #${CARD_POP_ID} .${NS}-card-head { border-bottom-color: rgba(255, 255, 255, 0.12); }
@@ -1488,6 +1551,58 @@
     bar.id = BAR_ID;
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", "Taxonomy colors and formatting");
+
+    const aaOrb = doc.createElement("button");
+    aaOrb.id = AA_ORB_ID;
+    aaOrb.type = "button";
+    aaOrb.title = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow
+      ? "Aporia Atelier · Open Command Center"
+      : "Aporia Atelier · Open Taxonomy Note-Taker Settings";
+    aaOrb.setAttribute("aria-label", aaOrb.title);
+    try {
+      const darkPref = win.matchMedia && win.matchMedia("(prefers-color-scheme: dark)").matches;
+      const svgMarkup = [
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="19" height="19" role="img" aria-label="Aporia Atelier">`,
+        `<path d="M 19.8 4.2 A 11.4 11.4 0 1 0 23.8 8.2" fill="none" stroke="${darkPref ? "#6366F1" : "#4F46E5"}" stroke-width="1.75" stroke-linecap="round"/>`,
+        `<circle cx="22.3" cy="5.7" r="1.5" fill="${darkPref ? "#A78BFA" : "#7C3AED"}"/>`,
+        `<path d="M 8.6 20.4 L 14 7.0 L 19.4 20.4" fill="none" stroke="${darkPref ? "#8B5CF6" : "#6D28D9"}" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<line x1="10.6" y1="15.8" x2="17.4" y2="15.8" stroke="${darkPref ? "#7C3AED" : "#5B21B6"}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<circle cx="14" cy="15.8" r="1.75" fill="${darkPref ? "#7C3AED" : "#5B21B6"}" stroke="${darkPref ? "#C4B5FD" : "#DDD6FE"}" stroke-width="0.9"/>`,
+        `</svg>`,
+      ].join("");
+      const parsed = new win.DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+      if (parsed && parsed.documentElement && parsed.documentElement.nodeName.toLowerCase() === "svg") {
+        aaOrb.appendChild(doc.importNode(parsed.documentElement, true));
+      }
+    } catch (_) {}
+    aaOrb.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    aaOrb.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+      const cc = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow;
+      if (typeof cc === "function") {
+        cc({ parentWin: Zotero.getMainWindow?.() || win, tab: "cockpit" });
+      } else if (prefPaneID && Zotero.Utilities?.Internal?.openPreferences) {
+        Zotero.Utilities.Internal.openPreferences(prefPaneID);
+      }
+    });
+
+    const positionAaOrb = (barLeft, barTop, bw, bh) => {
+      const orbW = aaOrb.offsetWidth || 30;
+      const orbH = aaOrb.offsetHeight || 30;
+      const gap = 7;
+      let orbLeft = barLeft + bw + gap;
+      if (orbLeft + orbW > win.innerWidth - 4) {
+        orbLeft = Math.max(4, barLeft - gap - orbW);
+      }
+      aaOrb.style.left = `${Math.round(orbLeft)}px`;
+      aaOrb.style.top = `${Math.round(barTop + (bh - orbH) / 2)}px`;
+      aaOrb.classList.add(`${NS}-visible`);
+    };
 
     const fmtPop = doc.createElement("div");
     fmtPop.id = FMT_POP_ID;
@@ -1989,10 +2104,32 @@
       }
 
       const showFmt = getPref("bar.showFormatMenu") !== false;
+      const showSub = getPref("bar.showSubcodeButton") !== false;
       const showClr = getPref("bar.showClearButton") !== false;
       const showCard = getPref("bar.showCardButton") !== false;
       const showPron = getPref("bar.showPronounce") !== false;
-      const hasTools = showFmt || showClr || showCard || showPron;
+      const dockMode = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
+      const isDocked = dockMode !== "floating";
+      const railCollapsed = isDocked && getPref("bar.railCollapsed") === true;
+      bar.classList.toggle(`${NS}-rail-left`, dockMode === "rail-left");
+      bar.classList.toggle(`${NS}-rail-right`, dockMode === "rail-right");
+      bar.classList.toggle(`${NS}-rail-collapsed`, railCollapsed);
+      if (isDocked) {
+        const colBtn = doc.createElement("button");
+        colBtn.type = "button";
+        colBtn.className = `${NS}-tool ${NS}-collapse-btn`;
+        colBtn.textContent = dockMode === "rail-left" ? (railCollapsed ? "▸" : "◂") : (railCollapsed ? "◂" : "▸");
+        colBtn.title = railCollapsed ? "Expand vertical edge rail" : "Collapse vertical edge rail";
+        colBtn.addEventListener("click", (e) => {
+          stop(e);
+          setPref("bar.railCollapsed", !railCollapsed);
+          render();
+          applyDockPosition();
+        });
+        bar.appendChild(colBtn);
+        if (railCollapsed) return true;
+      }
+      const hasTools = showFmt || showSub || showClr || showCard || showPron;
 
       if (hasTools && hasLeftContent) {
         const sep2 = doc.createElement("span");
@@ -2012,6 +2149,32 @@
           toggleFmtMenu(aaBtn);
         });
         bar.appendChild(aaBtn);
+      }
+
+      // Hierarchical #subcode chip button
+      if (showSub) {
+        const subBtn = doc.createElement("button");
+        subBtn.type = "button";
+        subBtn.className = `${NS}-tool ${NS}-subcode-btn`;
+        subBtn.textContent = "#";
+        subBtn.title = "Insert Hierarchical #subcode Chip";
+        subBtn.addEventListener("click", async (e) => {
+          stop(e);
+          const input = { value: "" };
+          const ok = Services.prompt.prompt(
+            win,
+            "Insert Hierarchical #subcode Chip",
+            "Enter nested code path (e.g. theory/authenticity/adjuvant):",
+            input,
+            null,
+            {}
+          );
+          if (!ok || !String(input.value || "").trim()) return;
+          const activeSlot = slotInfo(visibleNumericSlots()[0] || "1");
+          await insertSubcodeChip(editor, input.value, activeSlot, win);
+          scheduleUpdate();
+        });
+        bar.appendChild(subBtn);
       }
 
       // Clear color / highlight / underline
@@ -2058,7 +2221,42 @@
         bar.appendChild(pron);
       }
 
+      // Dock mode cycle toggle (Floating / Left Edge Rail / Right Edge Rail)
+      const dockBtn = doc.createElement("button");
+      dockBtn.type = "button";
+      dockBtn.className = `${NS}-tool ${NS}-dock-btn`;
+      dockBtn.textContent = dockMode === "rail-left" ? "⫥" : dockMode === "rail-right" ? "⊡" : "⫤";
+      dockBtn.title =
+        dockMode === "rail-left"
+          ? "Move to Right Vertical Edge Rail"
+          : dockMode === "rail-right"
+          ? "Return to Floating Palette"
+          : "Dock as Vertical Edge Rail";
+      dockBtn.addEventListener("click", (e) => {
+        stop(e);
+        cycleDockMode();
+      });
+      bar.appendChild(dockBtn);
+
       return bar.childNodes.length > 0;
+    };
+
+    const applyDockPosition = () => {
+      const dm = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
+      if (dm === "floating") return false;
+      if (!rendered) {
+        rendered = true;
+        if (!render()) return false;
+      }
+      bar.style.top = "";
+      bar.style.left = "";
+      bar.style.right = "";
+      bar.classList.add(`${NS}-visible`);
+      bar.classList.toggle(`${NS}-rail-left`, dm === "rail-left");
+      bar.classList.toggle(`${NS}-rail-right`, dm === "rail-right");
+      bar.classList.toggle(`${NS}-rail-collapsed`, getPref("bar.railCollapsed") === true);
+      aaOrb.classList.remove(`${NS}-visible`);
+      return true;
     };
 
     let mouseDown = false;
@@ -2379,6 +2577,7 @@
       const selWords = Math.max(1, (win.getSelection()?.toString()?.trim() || "").split(/\s+/).length);
 
       bar.classList.remove(`${NS}-visible`);
+      aaOrb.classList.remove(`${NS}-visible`);
       hideFmt();
       hideAiBar({ force: true });
 
@@ -2588,6 +2787,7 @@
     const hide = () => {
       pinnedAtCursor = false;
       bar.classList.remove(`${NS}-visible`);
+      aaOrb.classList.remove(`${NS}-visible`);
       hideFmt();
       hideCardPop();
       hideAiBar({ force: false });
@@ -2625,6 +2825,7 @@
       const left = Math.min(Math.max(4, anchor.left + anchor.width / 2 - bw / 2), Math.max(4, win.innerWidth - bw - 4));
       bar.style.top = `${Math.round(top)}px`;
       bar.style.left = `${Math.round(left)}px`;
+      positionAaOrb(left, top, bw, bh);
       return true;
     };
 
@@ -2633,6 +2834,12 @@
       try {
         if (isDead(win) || !getPref("bar.enabled") || !canEdit(editor)) return hide();
         if (mouseDown) return;
+        const dm = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
+        if (dm !== "floating") {
+          applyDockPosition();
+          return;
+        }
+        bar.classList.remove(`${NS}-rail-left`, `${NS}-rail-right`, `${NS}-rail-collapsed`);
         const sel = win.getSelection();
         if (!sel || sel.isCollapsed || !sel.rangeCount) {
           if (pinnedAtCursor) return;
@@ -2687,6 +2894,7 @@
         const left = Math.min(Math.max(4, cx - bw / 2), Math.max(4, win.innerWidth - bw - 4));
         bar.style.top = `${Math.round(top)}px`;
         bar.style.left = `${Math.round(left)}px`;
+        positionAaOrb(left, top, bw, bh);
 
         // Below-selection AI Semantic Highlighting ("Zing") Strip
         if (willShowAi) {
@@ -2718,7 +2926,7 @@
         doc,
         "mousedown",
         (e) => {
-          if (!bar.contains(e.target) && !fmtPop.contains(e.target) && !cardPop.contains(e.target) && !aiBar.contains(e.target) && !aiPreview.contains(e.target)) {
+          if (!bar.contains(e.target) && !aaOrb.contains(e.target) && !fmtPop.contains(e.target) && !cardPop.contains(e.target) && !aiBar.contains(e.target) && !aiPreview.contains(e.target)) {
             mouseDown = true;
             hide();
           }
@@ -2822,6 +3030,7 @@
     );
 
     doc.body.appendChild(bar);
+    doc.body.appendChild(aaOrb);
     doc.body.appendChild(fmtPop);
     doc.body.appendChild(cardPop);
     doc.body.appendChild(aiBar);
@@ -2829,12 +3038,19 @@
     doc.body.appendChild(painterBadge);
     doc.body.appendChild(aiHoverPill);
     syncPainterBadge();
+    applyDockPosition();
     return {
       showAtCursor,
       syncPainterBadge,
       invalidate() {
         rendered = false;
-        hide();
+        const dm = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
+        if (dm !== "floating") {
+          applyDockPosition();
+        } else {
+          bar.classList.remove(`${NS}-rail-left`, `${NS}-rail-right`, `${NS}-rail-collapsed`);
+          hide();
+        }
       },
       destroy() {
         clearAiPreviewTimers();
@@ -2856,6 +3072,7 @@
           }
         }
         bar.remove();
+        aaOrb.remove();
         fmtPop.remove();
         cardPop.remove();
         aiBar.remove();
@@ -3583,8 +3800,7 @@
         const key = params?.currentID || params?.ids?.[0];
         if (getPref("reader.enabled")) {
           append({
-            label: "Open in Obsidian (Note + PDF Region)",
-            icon: obsidianIconDataURI(),
+            label: "💎 Open in Obsidian (Note + PDF Region)",
             onCommand: () => openReaderTarget(reader, key, "both"),
           });
           if (getPref("reader.extraItems")) {
@@ -3603,12 +3819,54 @@
           try {
             const att = Zotero.Items.get(reader.itemID);
             const ann = att ? Zotero.Items.getByLibraryAndKey(att.libraryID, key) : null;
-            const raw = cleanPronounceWord(ann?.annotationText || "");
-            if (raw && raw.length <= 80) {
-              const preview = raw.length > 28 ? raw.slice(0, 28) + "…" : raw;
+            const rawAnn = String(ann?.annotationText || "").replace(/\s+/g, " ").trim();
+            if (rawAnn) {
+              const preview = rawAnn.length > 28 ? rawAnn.slice(0, 28) + "…" : rawAnn;
               append({
-                label: `🔊 Pronounce "${preview}"`,
-                onCommand: () => pronounceText(raw, null, Zotero.getMainWindow()),
+                label: rawAnn.length <= 80 ? `🔊 Pronounce "${preview}"` : `🔊 Read Highlight Aloud ("${preview}")`,
+                onCommand: () => readPassageAloud(rawAnn, Zotero.getMainWindow()),
+              });
+            }
+          } catch (_) {
+            /* ignore */
+          }
+        }
+        if (key) {
+          try {
+            const att = Zotero.Items.get(reader.itemID);
+            const ann = att ? Zotero.Items.getByLibraryAndKey(att.libraryID, key) : null;
+            if (att && ann && String(ann.annotationText || "").trim()) {
+              append({
+                label: "📋 Copy Cite (Pandoc [@key, p. X])",
+                onCommand: () => copyReaderAnnotationCite(att, ann, "pandoc"),
+              });
+              append({
+                label: "📋 Copy Cite (Quote + APA Z-Link)",
+                onCommand: () => copyReaderAnnotationCite(att, ann, "apa-zlink"),
+              });
+            }
+          } catch (_) {}
+        }
+        // Cross-PDF Annotation-to-Annotation Deep Linking (plain string labels ONLY for Zotero 10 React safety)
+        if (key && _tagTreeCore) {
+          append({
+            label: "🔗 Copy Highlight Anchor (for Cross-PDF Link)",
+            onCommand: () => copyAnnotationAnchor(reader, key),
+          });
+          if (_copiedAnnotationAnchor && _copiedAnnotationAnchor.annKey !== key) {
+            append({
+              label: `🔗 Link to Copied Highlight (${_copiedAnnotationAnchor.label})…`,
+              onCommand: () => linkAnnotationToCopied(reader, key),
+            });
+          }
+          try {
+            const att = Zotero.Items.get(reader.itemID);
+            const ann = att ? Zotero.Items.getByLibraryAndKey(att.libraryID, key) : null;
+            const existingLinks = _tagTreeCore.parseAnnotationLinks(ann?.annotationComment || "");
+            if (existingLinks.length > 0) {
+              append({
+                label: `🔗 Jump to Linked Highlight (${existingLinks[0].relation}: ${existingLinks[0].label.slice(0, 28)})`,
+                onCommand: () => jumpToLinkedAnnotation(existingLinks[0], att?.libraryID),
               });
             }
           } catch (_) {
@@ -3621,6 +3879,27 @@
     };
     Zotero.Reader.registerEventListener("createAnnotationContextMenu", readerHandler, addonID);
 
+    readerViewHandler = (event) => {
+      try {
+        const { reader, append } = event;
+        if (!reader?.itemID || typeof append !== "function") return;
+        append({
+          label: "📖 Open Reflowed Single-Column Reading & Read-Aloud Drawer",
+          onCommand: () => openReaderReflowDrawer(reader),
+        });
+        append({
+          label: "🎨 Normalize External / E-Ink Highlight Colors on This PDF…",
+          onCommand: () => {
+            const att = Zotero.Items.get(reader.itemID);
+            if (att) openExternalHighlightNormalizerDialog([att], Zotero.getMainWindow());
+          },
+        });
+      } catch (e) {
+        logError(e);
+      }
+    };
+    Zotero.Reader.registerEventListener("createViewContextMenu", readerViewHandler, addonID);
+
     readerToolbarHandler = (event) => {
       try {
         const { reader, doc, append } = event;
@@ -3629,7 +3908,7 @@
         btn.type = "button";
         btn.className = `toolbar-button ${NS}-reader-summary-btn`;
         btn.textContent = "📊";
-        btn.title = "Build Taxonomy Summary Note from PDF Annotations";
+        btn.title = "Build / Re-Sync Taxonomy Summary Note from PDF Annotations (preserves Synthesis prose)";
         btn.setAttribute("aria-label", btn.title);
         btn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -3638,6 +3917,19 @@
           if (att) buildPDFTaxonomySummaryNote([att], { win: Zotero.getMainWindow() });
         });
         append(btn);
+
+        const reflowBtn = doc.createElement("button");
+        reflowBtn.type = "button";
+        reflowBtn.className = `toolbar-button ${NS}-reader-reflow-btn`;
+        reflowBtn.textContent = "📖";
+        reflowBtn.title = "Toggle Reflowed Single-Column Reading & Continuous Paragraph Read-Aloud Drawer";
+        reflowBtn.setAttribute("aria-label", reflowBtn.title);
+        reflowBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openReaderReflowDrawer(reader);
+        });
+        append(reflowBtn);
       } catch (e) {
         logError(e);
       }
@@ -3916,6 +4208,7 @@
       );
       cardMenu.appendChild(cmp);
       add(cardMenu);
+      add(item("🖼️ Pin Comparison Image / Diagram Reference…", "", null, () => insertPinnedDiagramRef(editor)));
     }
 
     // Extract Taxonomy Digest submenu (available with or without selection)
@@ -4421,10 +4714,19 @@
     return out;
   }
 
+  function initFilePickerSafe(fp, w, title, mode) {
+    try {
+      fp.init((w && w.browsingContext) || w, title, mode);
+    } catch (_) {
+      fp.init(w, title, mode);
+    }
+  }
+
   async function saveTextFileViaPicker(win, defaultName, content, { title = "Save Taxonomy Codebook (.md)" } = {}) {
-    const w = win || Zotero.getMainWindow();
+    const w = win || Zotero.getMainWindow?.();
+    if (!w) return null;
     const fp = Components.classes["@mozilla.org/filepicker;1"].createInstance(Components.interfaces.nsIFilePicker);
-    fp.init(w.browsingContext || w, title, fp.modeSave);
+    initFilePickerSafe(fp, w, title, fp.modeSave);
     fp.defaultString = String(defaultName || "Taxonomy Codebook.md").replace(/[\\/:*?"<>|]+/g, "_");
     fp.appendFilter("Markdown Files (*.md)", "*.md");
     fp.appendFilters(fp.filterAll);
@@ -4436,9 +4738,10 @@
   }
 
   async function loadTextFileViaPicker(win, { title = "Import Shared Taxonomy Codebook, Methodology Pack, or JSON" } = {}) {
-    const w = win || Zotero.getMainWindow();
+    const w = win || Zotero.getMainWindow?.();
+    if (!w) return null;
     const fp = Components.classes["@mozilla.org/filepicker;1"].createInstance(Components.interfaces.nsIFilePicker);
-    fp.init(w.browsingContext || w, title, fp.modeOpen);
+    initFilePickerSafe(fp, w, title, fp.modeOpen);
     fp.appendFilter("Markdown & JSON (*.md; *.json; *.txt)", "*.md; *.json; *.txt");
     fp.appendFilters(fp.filterAll);
     const rv = await new Promise((resolve) => fp.open(resolve));
@@ -4522,8 +4825,9 @@
       const hexLower = normHex.toLowerCase();
       const bannerBg = (hexLower === "#ffffff" ? "#999999" : hexLower) + "30";
       mdLines.push(`### ${formatSlotDotHTML(normHex)} ${headText}`);
+      const slotKey = String(g.slot || g.num || "").replace(/[^a-z0-9_-]/gi, "");
       htmlParts.push(
-        `<blockquote><h2><span style="background-color: ${bannerBg}">${formatSlotDotHTML(normHex, { includeClass: false })} <span style="color: ${normHex}">${escapeHTMLText(headText)}</span></span></h2><ul>`
+        `<blockquote${slotKey ? ` data-tnt-slot="${slotKey}"` : ""}><h2><span style="background-color: ${bannerBg}">${formatSlotDotHTML(normHex, { includeClass: false })} <span style="color: ${normHex}">${escapeHTMLText(headText)}</span></span></h2><ul>`
       );
       for (const it of g.items) {
         const mdSuffix =
@@ -4699,6 +5003,9 @@
   function isPDFAttachmentItem(it) {
     if (!it || it.deleted || !it.isAttachment || !it.isAttachment()) return false;
     try {
+      if (typeof it.isFileAttachment === "function" && !it.isFileAttachment()) return false;
+      const linkedUrlMode = typeof Zotero !== "undefined" && Zotero.Attachments ? Zotero.Attachments.LINK_MODE_LINKED_URL : undefined;
+      if (linkedUrlMode !== undefined && it.attachmentLinkMode === linkedUrlMode) return false;
       if (typeof it.isPDFAttachment === "function" && it.isPDFAttachment()) return true;
       if (it.attachmentContentType === "application/pdf") return true;
       if (typeof it.getField === "function" && /\.pdf$/i.test(String(it.getField("title") || ""))) return true;
@@ -4750,9 +5057,19 @@
       } catch (e) {
         logError(e);
       }
-      const anns = (att.getAnnotations() || [])
+      let rawAnns = [];
+      try {
+        rawAnns = att.getAnnotations() || [];
+      } catch (e) {
+        logError(e);
+        continue;
+      }
+      const anns = rawAnns
         .filter((a) => a && !a.deleted)
         .sort((a, b) => String(a.annotationSortIndex || "").localeCompare(String(b.annotationSortIndex || "")));
+
+      const parentObj = att.parentID && typeof Zotero !== "undefined" && Zotero.Items ? Zotero.Items.get(att.parentID) : null;
+      const metaSource = extractParentCiteMeta(parentObj || att);
 
       for (const a of anns) {
         const type = String(a.annotationType || "highlight").toLowerCase();
@@ -4798,6 +5115,10 @@
           kind,
           text,
           comment,
+          isAi: /^\[AI\]/i.test(comment),
+          citekey: metaSource.citekey,
+          sourceAuthorYear: metaSource.authorYear,
+          sourceTitle: metaSource.title,
           linkUrl: zoteroOpenPdfURL(att, pdfPage, a.key),
           pageDisplay,
           hex,
@@ -4884,6 +5205,38 @@
     }
 
     if (!guardLibraryWrite(sharedParent ? sharedParent.libraryID : atts[0].libraryID, { what: "digest notes" })) return { note: null, digest, readOnly: true };
+    const presetId = String(getPref("summary.templatePreset") || "preset_asstrole_suite");
+    const includeSynthesis = getPref("summary.includeSynthesisZone") !== false;
+    const surgicalResync = opts.resyncExisting !== false && getPref("summary.surgicalResync") !== false;
+
+    // Check for existing child note carrying <div data-tnt-sync-zone="1"> to perform non-destructive surgical re-sync
+    if (sharedParent && surgicalResync && typeof sharedParent.getNotes === "function") {
+      try {
+        const childNoteIds = sharedParent.getNotes() || [];
+        for (const nid of childNoteIds) {
+          const existingNote = Zotero.Items.get(nid);
+          if (!existingNote || existingNote.deleted || typeof existingNote.getNote !== "function") continue;
+          const curHtml = existingNote.getNote() || "";
+          if (/data-tnt-sync-zone=["']1["']/i.test(curHtml)) {
+            const merged = mergeSyncZoneHtml(curHtml, digest.html, { presetId, includeSynthesis });
+            existingNote.setNote(merged.html);
+            await existingNote.saveTx();
+            if (!opts.silent) {
+              toastError(
+                win,
+                "Taxonomy Note-Taker",
+                `Surgically re-synced ${digest.items.length} PDF annotation(s) (preserved your Synthesis prose).`,
+                3200
+              );
+            }
+            return { note: existingNote, digest, resynced: true };
+          }
+        }
+      } catch (e) {
+        logError(e);
+      }
+    }
+
     const note = new Zotero.Item("note");
     note.libraryID = sharedParent ? sharedParent.libraryID : atts[0].libraryID;
     if (sharedParent) {
@@ -4892,7 +5245,8 @@
       const colls = atts[0].getCollections ? atts[0].getCollections() : [];
       if (colls && colls.length) note.setCollections(colls);
     }
-    note.setNote(digest.html);
+    const wrappedInit = mergeSyncZoneHtml("", digest.html, { presetId, includeSynthesis });
+    note.setNote(wrappedInit.html);
     await note.saveTx();
 
     if (!opts.silent) {
@@ -5099,11 +5453,16 @@
           }
           return false;
         };
+        const launchSafeExternalUrl = (raw) => {
+          const u = String(raw || "").trim();
+          if (!/^https?:\/\//i.test(u)) return;
+          try { Zotero.launchURL(u); } catch (e) { logError(e); }
+        };
         if (srcMode === "pdf" && it.linkUrl) {
           if (/^zotero:\/\//i.test(String(it.linkUrl).trim())) {
             void openInternalZoteroUri(it.linkUrl);
           } else {
-            try { Zotero.launchURL(it.linkUrl); } catch (e) { logError(e); }
+            launchSafeExternalUrl(it.linkUrl);
           }
           return;
         }
@@ -5113,9 +5472,15 @@
           if (/^zotero:\/\//i.test(String(it.linkUrl).trim())) {
             void openInternalZoteroUri(it.linkUrl);
           } else {
-            try { Zotero.launchURL(it.linkUrl); } catch (_) {}
+            launchSafeExternalUrl(it.linkUrl);
           }
         }
+      },
+      onFormatCitation: (it, fmt) => formatAnnotationCitation(it, it?.pageDisplay || "", it?.linkUrl || "", fmt),
+      onOpenAporia: (dlgWin) => {
+        const cc = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow;
+        if (typeof cc === "function") cc({ parentWin: dlgWin || parentWin, tab: "cockpit" });
+        else if (prefPaneID && Zotero.Utilities?.Internal?.openPreferences) Zotero.Utilities.Internal.openPreferences(prefPaneID);
       },
     };
     const features = "chrome,dialog,dependent,centerscreen,resizable,width=760,height=640" + (modal ? ",modal" : "");
@@ -5125,6 +5490,10 @@
       features,
       io
     );
+    if (dlg) {
+      _openDialogs.add(dlg);
+      try { dlg.addEventListener?.("unload", () => _openDialogs.delete(dlg), { once: true }); } catch (_) {}
+    }
     try {
       dlg?.focus?.();
     } catch (_) {}
@@ -6197,14 +6566,32 @@
   }
 
   function transformNoteHTML(html, opts, domParser) {
-    const doc = domParser.parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html");
-    const root = doc.body;
     let changes = 0;
 
     const colorAction = opts.colorAction || "none";
     const fromHex = validHex(opts.fromColor, "");
     const toHex = validHex(opts.toColor, "");
     const stripInlineFonts = !!opts.stripInlineFonts;
+
+    if (opts.colorAction === "recolor_all_marks" && _notetakerCore?.applyBatchRecolorToText && fromHex && toHex) {
+      const reRes = _notetakerCore.applyBatchRecolorToText(html, {
+        mode: "recolor",
+        fromHex,
+        toHex,
+        backgroundAlpha: getPref("background.alpha") || "80",
+        isHtmlOnly: true,
+        targets: { text: true, highlight: true, underline: true, subcode: true },
+        includeAi: true,
+      });
+      if (!stripInlineFonts) {
+        return { changed: reRes.changed, changes: reRes.changes, html: reRes.text, byTarget: reRes.byTarget };
+      }
+      html = reRes.text;
+      changes += reRes.changes;
+    }
+
+    const doc = domParser.parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html");
+    const root = doc.body;
 
     const allEls = [...root.querySelectorAll("*")];
     for (const el of allEls) {
@@ -6356,7 +6743,7 @@
         doc,
         wasUnlocked
           ? "✨ Epoché! 4 Atelier Collector Themes active (Cyanotype · Parchment · Bauhaus · Synthwave)."
-          : "✨ Epoché! Unlocked 4 Atelier Collector Visual Book Themes across the Researcher Suite!",
+          : "✨ Epoché! Unlocked 4 Atelier Collector Visual Book Themes across Aporia Atelier!",
         3600
       );
     }
@@ -6391,7 +6778,7 @@
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.12.0",
+        version: addonVersion || "1.16.0",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -6400,8 +6787,35 @@
         active: Boolean(Zotero.TaxonomyTriage?.api),
         version: Zotero.TaxonomyTriage?.version || st?.version || "",
         tooltip: Zotero.TaxonomyTriage?.api
-          ? "Taxonomy Triage active (AI Zing, PDF Triage & SVG/PDF Visual Books ready)"
+          ? "Taxonomy Triage active (AI Zing, multi-modality Triage & SVG/PDF Visual Books ready)"
           : "Optional: install Taxonomy Triage for verbatim PDF auto-highlighting, ✨ Zing & SVG/PDF Visual Books",
+      },
+      {
+        id: "constellation",
+        label: "Taxonomy Constellation",
+        active: Boolean(Zotero.TaxonomyConstellation),
+        version: Zotero.TaxonomyConstellation?.version || "",
+        tooltip: Zotero.TaxonomyConstellation
+          ? "Taxonomy Constellation active (cross-corpus synthesis, Toulmin map & Snowballing)"
+          : "Optional: install Taxonomy Constellation for cross-corpus visual synthesis",
+      },
+      {
+        id: "citation-provenance",
+        label: "Citation Provenance Auditor",
+        active: Boolean(Zotero.CitationProvenance),
+        version: Zotero.CitationProvenance?.version || "",
+        tooltip: Zotero.CitationProvenance
+          ? "Citation Provenance Auditor Layer 4 active (verbatim quote verification & retraction shield)"
+          : "Optional: install Citation Provenance Auditor for Zotero quote & retraction checks",
+      },
+      {
+        id: "library-sentinel",
+        label: "Library Sentinel",
+        active: Boolean(Zotero.LibrarySentinel),
+        version: Zotero.LibrarySentinel?.version || "",
+        tooltip: Zotero.LibrarySentinel
+          ? "Library Sentinel Layer 0 active (APA 7 case linter, preprint upgrades & duplicate audit)"
+          : "Optional: install Library Sentinel for offline Zotero library hygiene",
       },
     ];
     const providerSummary = st
@@ -6545,24 +6959,6 @@
   async function syncPaletteFromGroupStandard(libraryID = null) {
     const st = await getGroupStandardStatus(libraryID);
     if (!st.pinned) return { synced: false, reason: "No pinned lab standard in this library." };
-    // REFI-QDA Codebook (.qdc XML): <Code ... name="..." color="#HEX">
-    if (/<Code\b[^>]*>/i.test(raw)) {
-      const qdcSlots = {};
-      const codeTagRe = /<Code\b([^>]*?)\/?\s*>/gi;
-      let qIdx = 1;
-      let cm;
-      while ((cm = codeTagRe.exec(raw)) !== null && qIdx <= 9) {
-        const attrs = cm[1] || "";
-        const nameM = /\bname\s*=\s*"([^"]+)"/i.exec(attrs) || /\bname\s*=\s*'([^']+)'/i.exec(attrs);
-        const colorM = /\bcolor\s*=\s*"(#[0-9a-f]{6})"/i.exec(attrs) || /\bcolor\s*=\s*'(#[0-9a-f]{6})'/i.exec(attrs);
-        if (!nameM || !colorM) continue;
-        const codeName = decodeBasicHtmlEntities(nameM[1].trim());
-        const hex = colorM[1].toUpperCase();
-        qdcSlots[String(qIdx++)] = { hex, name: codeName, label: codeName, enabled: true };
-      }
-      const qdcRes = finalize({ version: 1, slots: qdcSlots }, "refi-qda-qdc");
-      if (qdcRes) return qdcRes;
-    }
 
     const slots = {};
     for (const p of st.pinned.slots) {
@@ -6702,7 +7098,7 @@
     const h2 = slotInfo("2").hex.toLowerCase();
     const h7 = slotInfo("7").hex.toLowerCase();
     return [
-      "<h1>🧪 60-Second Researcher Suite Playground (CC-BY 4.0 Sandbox)</h1>",
+      "<h1>🧪 60-Second Aporia Atelier Playground (CC-BY 4.0 Sandbox)</h1>",
       "<blockquote>",
       "<p><strong>Try Every Feature Right Here in 60 Seconds (Zero Downloads Required):</strong></p>",
       "<ol>",
@@ -6743,7 +7139,7 @@
     try {
       await zp?.selectItem?.(note.id);
     } catch (_) {}
-    return { id: note.id, key: note.key, title: "🧪 60-Second Researcher Suite Playground" };
+    return { id: note.id, key: note.key, title: "🧪 60-Second Aporia Atelier Playground" };
   }
 
   // ── Tools menu shortcut on main Zotero window ──────────────────────────────
@@ -6774,12 +7170,451 @@
       launchLivePlaygroundNote(win).catch(logError);
     });
     popup.appendChild(miPlay);
+
+    const miTree = doc.createXULElement("menuitem");
+    miTree.id = TOOLS_TAG_TREE_ID;
+    miTree.setAttribute("label", "🌳 Taxonomy Note-Taker: Nested Tag Tree Explorer…");
+    miTree.addEventListener("command", () => openTagTreeWindow(win));
+    popup.appendChild(miTree);
+
+    const miGuide = doc.createXULElement("menuitem");
+    miGuide.id = "tnt-tools-visual-guide";
+    miGuide.setAttribute("label", "📖 Taxonomy Note-Taker: Visual Studio Guide…");
+    miGuide.addEventListener("command", () => openNoteTakerStudioGuide(win));
+    popup.appendChild(miGuide);
+  }
+
+  function openNoteTakerStudioGuide(parentWin, initialTab = "bench") {
+    const w = (!isDead(parentWin) && parentWin) || Zotero.getMainWindow();
+    const d = w && w.document;
+    const pgz = (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) || (w && w.AporiaPipelineGuideZotero);
+    if (d && pgz && typeof pgz.openStudioGuideDialog === "function") {
+      return pgz.openStudioGuideDialog(d, "taxonomy-notetaker", {
+        cssUri: rootURI + "content/pipeline-guide-zotero.css",
+        initialTab: initialTab || "bench",
+        sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+        sourcePluginName: "Taxonomy Note-Taker (Zotero)",
+        actions: [
+          {
+            label: "🧪 Try 60-Second Live Playground",
+            accent: true,
+            closeOnClick: true,
+            onClick: () => { launchLivePlaygroundNote(w).catch(logError); },
+          },
+          {
+            label: "🌳 Nested Tag Tree",
+            closeOnClick: true,
+            onClick: () => openTagTreeWindow(w),
+          },
+        ],
+      });
+    }
+    if (prefPaneID && Zotero.Utilities?.Internal?.openPreferences) {
+      Zotero.Utilities.Internal.openPreferences(prefPaneID);
+    }
+    return null;
   }
 
   function removeToolsMenuItem(win) {
     if (isDead(win) || !win.document) return;
     win.document.getElementById(TOOLS_ITEM_ID)?.remove();
     win.document.getElementById(TOOLS_PLAYGROUND_ID)?.remove();
+    win.document.getElementById(TOOLS_TAG_TREE_ID)?.remove();
+    win.document.getElementById("tnt-tools-visual-guide")?.remove();
+  }
+
+  // ── Nested Tag Tree, Cross-PDF Annotation Links & Pinned Diagram Refs (v1.13.0) ──
+
+  function resolveLibraryPath(libraryID) {
+    try {
+      const userLibID = Zotero.Libraries && Zotero.Libraries.userLibraryID;
+      if (!libraryID || libraryID === userLibID) return "library";
+      if (Zotero.Libraries && typeof Zotero.Libraries.get === "function") {
+        const lib = Zotero.Libraries.get(libraryID);
+        if (lib && lib.libraryType === "group" && lib.groupID) {
+          return `groups/${lib.groupID}`;
+        }
+      }
+    } catch (_) {}
+    return "library";
+  }
+
+  function makeCompactItemLabel(item, pageLabel) {
+    let who = "";
+    try {
+      const creators = item && typeof item.getCreators === "function" ? item.getCreators() : [];
+      if (creators && creators.length) {
+        who = creators[0].lastName || creators[0].name || "";
+      }
+    } catch (_) {}
+    let year = "";
+    try {
+      const rawDate = item && typeof item.getField === "function" ? String(item.getField("date") || "") : "";
+      const ym = /\b(1[89]\d{2}|20\d{2})\b/.exec(rawDate);
+      if (ym) year = ym[1];
+    } catch (_) {}
+    let title = "";
+    try {
+      title = item && typeof item.getField === "function" ? String(item.getField("title") || "") : "";
+    } catch (_) {}
+    const head = [who, year].filter(Boolean).join(" ") || title.slice(0, 28) || (item && item.key) || "Highlight";
+    return pageLabel ? `${head} p. ${pageLabel}` : head;
+  }
+
+  function copyAnnotationAnchor(reader, annKey) {
+    try {
+      const att = reader && reader.itemID ? Zotero.Items.get(reader.itemID) : null;
+      if (!att || !annKey) return null;
+      const ann = Zotero.Items.getByLibraryAndKey(att.libraryID, annKey);
+      if (!ann) return null;
+      const parent = att.parentID ? Zotero.Items.get(att.parentID) : att;
+      const pageLabel = String(ann.annotationPageLabel || "").trim();
+      const libPath = resolveLibraryPath(att.libraryID);
+      const anchor = {
+        attID: att.id,
+        attKey: att.key,
+        annKey: ann.key,
+        pageLabel,
+        parentID: parent ? parent.id : att.id,
+        parentKey: parent ? parent.key : att.key,
+        libraryID: att.libraryID,
+        libraryPath: libPath,
+        label: makeCompactItemLabel(parent, pageLabel),
+        excerpt: String(ann.annotationText || "").replace(/\s+/g, " ").trim().slice(0, 120),
+      };
+      _copiedAnnotationAnchor = anchor;
+      const qs = [];
+      if (pageLabel) qs.push(`page=${encodeURIComponent(pageLabel)}`);
+      qs.push(`annotation=${encodeURIComponent(ann.key)}`);
+      const uri = `zotero://open-pdf/${libPath}/items/${att.key}?${qs.join("&")}`;
+      try {
+        const clip = Cc?.["@mozilla.org/widget/clipboardhelper;1"]?.getService?.(Ci.nsIClipboardHelper);
+        if (clip && typeof clip.copyString === "function") clip.copyString(uri);
+      } catch (_) {}
+      return anchor;
+    } catch (e) {
+      logError(e);
+      return null;
+    }
+  }
+
+  function isLibraryEditable(libraryID) {
+    if (typeof Zotero === "undefined" || !Zotero?.Libraries) return true;
+    const lid = libraryID || Zotero.Libraries.userLibraryID;
+    if (!lid) return true;
+    try {
+      const lib = typeof Zotero.Libraries.get === "function" ? Zotero.Libraries.get(lid) : null;
+      if (!lib) return true;
+      if (lib.libraryType === "feed") return false;
+      if (lib.editable === false) return false;
+    } catch (_) {}
+    return true;
+  }
+
+  async function getItemByLibraryAndKeySafe(libraryID, key) {
+    if (!Zotero?.Items || !key) return null;
+    if (typeof Zotero.Items.getByLibraryAndKeyAsync === "function") {
+      return await Zotero.Items.getByLibraryAndKeyAsync(libraryID, key);
+    }
+    if (typeof Zotero.Items.getByLibraryAndKey === "function") {
+      return Zotero.Items.getByLibraryAndKey(libraryID, key);
+    }
+    return null;
+  }
+
+  async function linkAnnotationToCopied(reader, currentAnnKey, explicitRelation = null) {
+    try {
+      if (!_tagTreeCore || !_copiedAnnotationAnchor || !currentAnnKey) {
+        return { ok: false, error: "No copied highlight anchor." };
+      }
+      const attB = reader && reader.itemID
+        ? (typeof Zotero.Items.getAsync === "function" ? await Zotero.Items.getAsync(reader.itemID) : Zotero.Items.get(reader.itemID))
+        : null;
+      if (!attB || attB.deleted) return { ok: false, error: "Attachment unavailable." };
+      const annB = await getItemByLibraryAndKeySafe(attB.libraryID, currentAnnKey);
+      const annA = await getItemByLibraryAndKeySafe(_copiedAnnotationAnchor.libraryID, _copiedAnnotationAnchor.annKey);
+      if (!annB || !annA || annA.deleted || annB.deleted) {
+        return { ok: false, error: "Source or target annotation not found." };
+      }
+      if ((typeof annA.isAnnotation === "function" && !annA.isAnnotation()) || (typeof annB.isAnnotation === "function" && !annB.isAnnotation())) {
+        return { ok: false, error: "Both endpoints must be valid annotations." };
+      }
+      if (!isLibraryEditable(annA.libraryID) || !isLibraryEditable(annB.libraryID)) {
+        return { ok: false, error: "Cannot link annotations across read-only or feed libraries." };
+      }
+      if (annA.key === annB.key && annA.libraryID === annB.libraryID) {
+        return { ok: false, error: "Cannot link an annotation to itself." };
+      }
+
+      let relation = explicitRelation;
+      if (!relation) {
+        const rels = _tagTreeCore.ANNOTATION_LINK_RELATIONS;
+        const selected = { value: 0 };
+        const win = Zotero.getMainWindow?.() || null;
+        if (Services?.prompt?.select) {
+          const picked = Services.prompt.select(
+            win,
+            "Link Cross-PDF Highlights",
+            `Choose relationship between this highlight and "${_copiedAnnotationAnchor.label}":`,
+            rels,
+            selected
+          );
+          if (!picked) return { ok: false, cancelled: true };
+          relation = rels[selected.value] || "Related";
+        } else {
+          relation = "Related";
+        }
+      }
+
+      const parentB = attB.parentID
+        ? (typeof Zotero.Items.getAsync === "function" ? await Zotero.Items.getAsync(attB.parentID) : Zotero.Items.get(attB.parentID))
+        : attB;
+      const parentA = _copiedAnnotationAnchor.parentID
+        ? (typeof Zotero.Items.getAsync === "function" ? await Zotero.Items.getAsync(_copiedAnnotationAnchor.parentID) : Zotero.Items.get(_copiedAnnotationAnchor.parentID))
+        : null;
+      const pageB = String(annB.annotationPageLabel || "").trim();
+      const libPathB = resolveLibraryPath(attB.libraryID);
+      const labelB = makeCompactItemLabel(parentB, pageB);
+
+      const mdToA = _tagTreeCore.buildAnnotationLinkMarkdown({
+        relation,
+        targetLabel: _copiedAnnotationAnchor.label,
+        libraryPath: _copiedAnnotationAnchor.libraryPath,
+        attachmentKey: _copiedAnnotationAnchor.attKey,
+        pageLabel: _copiedAnnotationAnchor.pageLabel,
+        annotationKey: _copiedAnnotationAnchor.annKey,
+        excerpt: _copiedAnnotationAnchor.excerpt,
+      });
+      const mdToB = _tagTreeCore.buildAnnotationLinkMarkdown({
+        relation,
+        targetLabel: labelB,
+        libraryPath: libPathB,
+        attachmentKey: attB.key,
+        pageLabel: pageB,
+        annotationKey: annB.key,
+        excerpt: String(annB.annotationText || "").replace(/\s+/g, " ").trim().slice(0, 120),
+      });
+
+      const appendLine = (cur, line) => {
+        const base = String(cur || "").trim();
+        if (base.indexOf(line) !== -1) return base;
+        return base ? `${base}\n${line}` : line;
+      };
+      annB.annotationComment = appendLine(annB.annotationComment, mdToA);
+      if (typeof annB.saveTx === "function") await annB.saveTx();
+      annA.annotationComment = appendLine(annA.annotationComment, mdToB);
+      if (typeof annA.saveTx === "function") await annA.saveTx();
+
+      let dcLinked = false;
+      if (
+        parentA &&
+        parentB &&
+        parentA.id !== parentB.id &&
+        isLibraryEditable(parentA.libraryID) &&
+        isLibraryEditable(parentB.libraryID)
+      ) {
+        try {
+          if (typeof parentA.addRelatedItem === "function" && typeof parentB.addRelatedItem === "function") {
+            parentA.addRelatedItem(parentB);
+            parentB.addRelatedItem(parentA);
+            if (typeof parentA.saveTx === "function") await parentA.saveTx();
+            if (typeof parentB.saveTx === "function") await parentB.saveTx();
+            dcLinked = true;
+          }
+        } catch (_) {}
+      }
+      return { ok: true, relation, linkToA: mdToA, linkToB: mdToB, dcLinked };
+    } catch (e) {
+      logError(e);
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  }
+
+  async function jumpToLinkedAnnotation(linkObj, fallbackLibraryID) {
+    try {
+      if (!linkObj || !linkObj.attachmentKey) return false;
+      let libID = fallbackLibraryID || Zotero.Libraries?.userLibraryID || 1;
+      if (linkObj.libraryPath && /^groups\/(\d+)$/i.test(linkObj.libraryPath) && Zotero.Groups?.getLibraryIDFromGroupID) {
+        const gid = Number(RegExp.$1);
+        const mapped = Zotero.Groups.getLibraryIDFromGroupID(gid);
+        if (mapped) libID = mapped;
+      }
+      const targetAtt =
+        typeof Zotero.Items.getByLibraryAndKeyAsync === "function"
+          ? await Zotero.Items.getByLibraryAndKeyAsync(libID, linkObj.attachmentKey)
+          : Zotero.Items.getByLibraryAndKey(libID, linkObj.attachmentKey);
+      if (!targetAtt || targetAtt.deleted || !Zotero.Reader || typeof Zotero.Reader.open !== "function") return false;
+      const pageNum = parseInt(String(linkObj.pageLabel || ""), 10);
+      const location = linkObj.annotationKey
+        ? { annotationKey: linkObj.annotationKey }
+        : Number.isFinite(pageNum) && pageNum > 0
+        ? { pageIndex: Math.max(0, pageNum - 1) }
+        : undefined;
+      const reader = await Zotero.Reader.open(targetAtt.id, location, { openInBackground: false });
+      if (reader && typeof reader.navigate === "function" && location) {
+        try {
+          if (reader._initPromise) await reader._initPromise;
+          await reader.navigate(location);
+        } catch (_) {}
+      }
+      return true;
+    } catch (e) {
+      logError(e);
+      return false;
+    }
+  }
+
+  async function collectLibraryTagSnapshot(opts = {}) {
+    const tagCounts = new Map();
+    const items = [];
+    try {
+      const libIDs = [];
+      if (opts && opts.libraryID) {
+        libIDs.push(opts.libraryID);
+      } else {
+        const userLibID = Zotero.Libraries?.userLibraryID || 1;
+        libIDs.push(userLibID);
+        if (typeof Zotero.Libraries?.getAll === "function") {
+          for (const lib of Zotero.Libraries.getAll() || []) {
+            if (lib && lib.libraryID && !libIDs.includes(lib.libraryID)) libIDs.push(lib.libraryID);
+          }
+        }
+      }
+      for (const libID of libIDs) {
+        const rawAll = typeof Zotero.Items?.getAll === "function" ? await Zotero.Items.getAll(libID, true, false) : [];
+        const all = Array.isArray(rawAll) ? rawAll : [];
+        for (const it of all) {
+          if (!it || it.deleted) continue;
+          if (typeof it.isRegularItem === "function" && !it.isRegularItem()) continue;
+          const rawTags = typeof it.getTags === "function" ? it.getTags() : [];
+          const tags = (rawTags || []).map((t) => String(typeof t === "string" ? t : (t && t.tag) || "").trim()).filter(Boolean);
+          if (!tags.length) continue;
+          for (const t of tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+          let title = "";
+          let year = "";
+          let creators = "";
+          try { title = typeof it.getField === "function" ? String(it.getField("title") || "") : ""; } catch (_) {}
+          try {
+            const ym = /\b(1[89]\d{2}|20\d{2})\b/.exec(typeof it.getField === "function" ? String(it.getField("date") || "") : "");
+            if (ym) year = ym[1];
+          } catch (_) {}
+          try {
+            const cs = typeof it.getCreators === "function" ? it.getCreators() : [];
+            creators = (cs || []).slice(0, 2).map((c) => c.lastName || c.name || "").filter(Boolean).join(", ");
+          } catch (_) {}
+          let itemType = "";
+          try {
+            itemType =
+              (typeof Zotero.ItemTypes?.getName === "function" && it.itemTypeID
+                ? Zotero.ItemTypes.getName(it.itemTypeID)
+                : it.itemType) || "";
+          } catch (_) {}
+          items.push({ key: it.key || String(it.id), itemID: it.id, libraryID: libID, itemType, title, year, creators, tags });
+        }
+      }
+    } catch (e) {
+      logError(e);
+    }
+    const tree = _tagTreeCore ? _tagTreeCore.buildNestedTagTree(items) : [];
+    return { items, tagCounts, tree };
+  }
+
+  async function renameTagSubtree(oldPrefix, newPrefix, opts = {}) {
+    if (!_tagTreeCore) return { ok: false, error: "Tag tree core unavailable." };
+    const snap = await collectLibraryTagSnapshot(opts);
+    const plan = _tagTreeCore.planSubtreeTagRename(snap.tagCounts, oldPrefix, newPrefix);
+    if (!plan.valid) return { ok: false, error: plan.error, plan };
+    const changeMap = new Map(plan.changes.map((c) => [c.oldTag, c.newTag]));
+    let updatedItems = 0;
+    try {
+      const libIDs = [];
+      if (opts && opts.libraryID) {
+        if (!isLibraryEditable(opts.libraryID)) {
+          return { ok: false, error: "Selected library is read-only or a feed and cannot be edited.", plan };
+        }
+        libIDs.push(opts.libraryID);
+      } else {
+        const userLibID = Zotero.Libraries?.userLibraryID || 1;
+        if (isLibraryEditable(userLibID)) libIDs.push(userLibID);
+        if (typeof Zotero.Libraries?.getAll === "function") {
+          for (const lib of Zotero.Libraries.getAll() || []) {
+            if (!lib || !lib.libraryID) continue;
+            if (lib.editable === false || lib.libraryType === "feed") continue;
+            if (!libIDs.includes(lib.libraryID)) libIDs.push(lib.libraryID);
+          }
+        }
+      }
+      for (const libID of libIDs) {
+        if (!isLibraryEditable(libID)) continue;
+        const rawAll = typeof Zotero.Items?.getAll === "function" ? await Zotero.Items.getAll(libID, false, false) : [];
+        const all = Array.isArray(rawAll) ? rawAll : [];
+        for (const it of all) {
+          if (!it || it.deleted || typeof it.getTags !== "function") continue;
+          if (!isLibraryEditable(it.libraryID || libID)) continue;
+          const tags = (it.getTags() || []).map((t) => String(typeof t === "string" ? t : (t && t.tag) || "").trim()).filter(Boolean);
+          let touched = false;
+          for (const oldTag of tags) {
+            if (changeMap.has(oldTag)) {
+              if (typeof it.removeTag === "function") it.removeTag(oldTag);
+              if (typeof it.addTag === "function") it.addTag(changeMap.get(oldTag));
+              touched = true;
+            }
+          }
+          if (touched) {
+            if (typeof it.saveTx === "function") await it.saveTx();
+            updatedItems += 1;
+          }
+        }
+      }
+      return { ok: true, updatedTags: plan.totalTags, updatedItems, plan };
+    } catch (e) {
+      logError(e);
+      return { ok: false, error: String(e && e.message || e), plan };
+    }
+  }
+
+  function getActiveZoteroCollection(zp) {
+    if (!zp) return null;
+    if (typeof zp.getSelectedCollections === "function") {
+      return zp.getSelectedCollections()?.[0] || null;
+    }
+    return typeof zp.getSelectedCollection === "function" ? zp.getSelectedCollection() : null;
+  }
+
+  function openTagTreeWindow(parentWin) {
+    const win = parentWin || Zotero.getMainWindow?.() || null;
+    if (!win || typeof win.openDialog !== "function") return null;
+    const dlg = win.openDialog(
+      "chrome://taxonomy-notetaker/content/tag-tree-window.xhtml",
+      "tnt-tag-tree-window",
+      "chrome,dialog=no,resizable=yes,centerscreen,width=980,height=680"
+    );
+    if (dlg) {
+      _openDialogs.add(dlg);
+      try { dlg.addEventListener?.("unload", () => _openDialogs.delete(dlg), { once: true }); } catch (_) {}
+    }
+    return dlg;
+  }
+
+  async function insertPinnedDiagramRef(editor, explicitSpec = null) {
+    if (!_tagTreeCore || !canEdit(editor)) return null;
+    let spec = explicitSpec;
+    if (!spec) {
+      const win = Zotero.getMainWindow?.() || null;
+      const titleBox = { value: "Comparison Figure" };
+      const locBox = { value: "" };
+      const srcBox = { value: "" };
+      const capBox = { value: "" };
+      if (!Services?.prompt?.prompt) return null;
+      if (!Services.prompt.prompt(win, "Pin Comparison Diagram / Image", "Figure or plate title:", titleBox, null, {})) return null;
+      if (!Services.prompt.prompt(win, "Pin Comparison Diagram / Image", "Source locator (e.g., Plate IV, Fig. 2, p. 44):", locBox, null, {})) return null;
+      Services.prompt.prompt(win, "Pin Comparison Diagram / Image", "Optional URL, zotero://, obsidian://, or vault path:", srcBox, null, {});
+      Services.prompt.prompt(win, "Pin Comparison Diagram / Image", "Optional analytical caption:", capBox, null, {});
+      spec = { title: titleBox.value, locator: locBox.value, sourceRef: srcBox.value, caption: capBox.value };
+    }
+    const html = _tagTreeCore.buildPinnedDiagramHtml(spec);
+    await appendHtmlBlockToNoteEditor(editor, html);
+    return html;
   }
 
   // ── Library Item Tree Context Menu (zotero-itemmenu) ───────────────────────
@@ -6822,6 +7657,7 @@
       if (ev.target !== popup) return;
       clear();
       if (!alive) return;
+      if (Zotero.ResearcherSuiteRegistry?.isMenuConsolidated?.()) return;
       try {
         const selected = win.ZoteroPane?.getSelectedItems?.() || [];
         const hasPdf = selectionHasPDFSync(selected);
@@ -6862,8 +7698,18 @@
             buildPDFTaxonomySummaryNote(sel, { win, copyMarkdownOnly: true }).catch(logError);
           });
 
+          const miSnap = doc.createXULElement("menuitem");
+          miSnap.id = `${NS}-itemmenu-color-snap`;
+          miSnap.className = ITEM_MENU_CLASS;
+          miSnap.setAttribute("label", "🎨 Normalize External / E-Ink PDF Highlight Colors…");
+          miSnap.addEventListener("command", () => {
+            const sel = win.ZoteroPane?.getSelectedItems?.() || selected;
+            openExternalHighlightNormalizerDialog(sel, win).catch(logError);
+          });
+
           popup.appendChild(miNote);
           popup.appendChild(miCopy);
+          popup.appendChild(miSnap);
         }
       } catch (e) {
         logError(e);
@@ -7016,7 +7862,7 @@
   }
 
   function sweepDead() {
-    const live = new Set((Zotero.Notes._editorInstances || []).map((e) => e.instanceID));
+    const live = new Set((Zotero.Notes?._editorInstances || []).map((e) => e.instanceID));
     for (const [id, rec] of attached) {
       if (!live.has(id) || isDead(rec.editor._iframeWindow)) attached.delete(id);
     }
@@ -7033,27 +7879,61 @@
   }
 
   function patchRegister() {
-    origRegister = Zotero.Notes.registerEditorInstance;
-    const orig = origRegister;
-    patchedRegister = function (instance) {
-      const ret = orig.apply(this, arguments);
-      if (alive) {
-        try {
-          sweepDead();
-          attachEditor(instance).catch(logError);
-        } catch (e) {
-          logError(e);
-        }
+    if (!Zotero.Notes || typeof Zotero.Notes.registerEditorInstance !== "function") return;
+    if (_editorRegisterSubscriber) return;
+    if (
+      !Zotero.Notes._aporiaEditorSubscribers ||
+      typeof Zotero.Notes._aporiaEditorSubscribers.add !== "function" ||
+      typeof Zotero.Notes._aporiaEditorSubscribers.delete !== "function"
+    ) {
+      Zotero.Notes._aporiaEditorSubscribers = new Set();
+    }
+    const subs = Zotero.Notes._aporiaEditorSubscribers;
+    _editorRegisterSubscriber = (instance) => {
+      if (!alive) return;
+      try {
+        sweepDead();
+        attachEditor(instance).catch(logError);
+      } catch (e) {
+        logError(e);
       }
-      return ret;
     };
-    Zotero.Notes.registerEditorInstance = patchedRegister;
+    subs.add(_editorRegisterSubscriber);
+    if (!Zotero.Notes._aporiaEditorDispatcher) {
+      const orig = Zotero.Notes.registerEditorInstance;
+      const dispatcher = function (instance) {
+        const ret = orig.apply(this, arguments);
+        for (const fn of Array.from(subs)) {
+          try {
+            fn(instance);
+          } catch (_) {}
+        }
+        return ret;
+      };
+      Zotero.Notes._aporiaEditorOrigRegister = orig;
+      Zotero.Notes._aporiaEditorDispatcher = dispatcher;
+      Zotero.Notes.registerEditorInstance = dispatcher;
+    }
   }
 
   function unpatchRegister() {
-    // Only restore if nobody wrapped us afterwards; otherwise `alive = false` makes our wrapper a pass-through.
-    if (Zotero.Notes.registerEditorInstance === patchedRegister && origRegister) {
-      Zotero.Notes.registerEditorInstance = origRegister;
+    const notes = typeof Zotero !== "undefined" ? Zotero?.Notes : null;
+    if (!notes) {
+      _editorRegisterSubscriber = null;
+      return;
+    }
+    const subs = notes._aporiaEditorSubscribers;
+    if (_editorRegisterSubscriber && subs && typeof subs.delete === "function") {
+      subs.delete(_editorRegisterSubscriber);
+    }
+    _editorRegisterSubscriber = null;
+    if (subs && typeof subs.size === "number" && subs.size === 0 && notes._aporiaEditorDispatcher) {
+      if (notes.registerEditorInstance === notes._aporiaEditorDispatcher && notes._aporiaEditorOrigRegister) {
+        notes.registerEditorInstance = notes._aporiaEditorOrigRegister;
+        delete notes._aporiaEditorDispatcher;
+        delete notes._aporiaEditorOrigRegister;
+        delete notes._aporiaEditorSubscribers;
+      }
     }
   }
 
@@ -7063,7 +7943,12 @@
       prefPaneID = await Zotero.PreferencePanes.register({
         pluginID: addonID,
         src: rootURI + "content/preferences.xhtml",
-        scripts: [rootURI + "content/preferences.js"],
+        scripts: [
+          rootURI + "content/pipeline-guide-core.js",
+          rootURI + "content/pipeline-guide-zotero.js",
+          rootURI + "content/preferences.js",
+        ],
+        stylesheets: [rootURI + "content/pipeline-guide-zotero.css"],
         label: "Taxonomy Note-Taker",
         image: rootURI + "content/icons/icon.svg",
       });
@@ -7094,6 +7979,9 @@
       "bar.showFormatMenu",
       "bar.showClearButton",
       "bar.showCardButton",
+      "bar.showSubcodeButton",
+      "bar.dockMode",
+      "bar.railCollapsed",
       "bar.showPronounce",
     ];
     for (const s of [...NUMERIC_SLOTS, "soft"]) {
@@ -7103,28 +7991,293 @@
   }
 
   // ── ResearcherSuiteRegistry bootstrap (Layer 1) ─────────────────────────────
-  function ensureZoteroSuiteRegistry() {
-    if (typeof Zotero === "undefined") return null;
-    if (!Zotero.ResearcherSuiteRegistry) {
-      const plugins = new Map();
-      const registerPlugin = (entry) => {
-        if (entry && entry.id) plugins.set(entry.id, entry);
-        return entry;
+  function ensureZoteroSuiteRegistry(hostObj, propName = "ResearcherSuiteRegistry") {
+    const host = hostObj && (typeof hostObj === "object" || typeof hostObj === "function")
+      ? hostObj
+      : (typeof Zotero !== "undefined" ? Zotero : null);
+    if (!host) return null;
+    if (host[propName] && typeof host[propName].registerPlugin === "function") {
+      const existing = host[propName];
+      const extraListeners = new Set();
+      const notifyExtra = (event, detail) => {
+        for (const fn of [...extraListeners]) {
+          try { fn(event, detail); } catch (_) {}
+        }
       };
-      const unregisterPlugin = (id) => plugins.delete(id);
-      const getPlugin = (id) => plugins.get(id) || null;
-      const listPlugins = () => Array.from(plugins.values());
-      Zotero.ResearcherSuiteRegistry = {
-        registerPlugin,
-        unregisterPlugin,
-        getPlugin,
-        listPlugins,
-        register: registerPlugin,
-        unregister: unregisterPlugin,
-        list: listPlugins,
-      };
+      if (typeof existing.subscribe !== "function" && typeof existing.onChange !== "function") {
+        const polyListeners = new Set();
+        const notifyPoly = (event, detail) => {
+          for (const fn of [...polyListeners]) {
+            try { fn(event, detail); } catch (_) {}
+          }
+        };
+        existing.subscribe = function (listener) {
+          if (typeof listener !== "function") return () => {};
+          polyListeners.add(listener);
+          extraListeners.add(listener);
+          return () => {
+            polyListeners.delete(listener);
+            extraListeners.delete(listener);
+          };
+        };
+        existing.onChange = existing.subscribe;
+        if (!existing._aporiaNotifyingWrapped && !existing._ccNotifyingWrapped) {
+          existing._aporiaNotifyingWrapped = true;
+          const rawReg = existing.registerPlugin;
+          const origRegister = rawReg.bind(existing);
+          existing.registerPlugin = function (descriptor) {
+            const res = origRegister(descriptor);
+            if (res && typeof res === "object" && descriptor && typeof descriptor === "object") {
+              try {
+                for (const k of Object.keys(descriptor)) {
+                  if (!(k in res)) res[k] = descriptor[k];
+                }
+              } catch (_) {}
+            }
+            notifyPoly("register", res || descriptor);
+            return res;
+          };
+          if (existing.register === rawReg) existing.register = existing.registerPlugin;
+          if (typeof existing.unregisterPlugin === "function") {
+            const rawUnreg = existing.unregisterPlugin;
+            const origUnregister = rawUnreg.bind(existing);
+            existing.unregisterPlugin = function (id) {
+              const res = origUnregister(id);
+              notifyPoly("unregister", { id: String(id || "").trim() });
+              return res;
+            };
+            if (existing.unregister === rawUnreg) existing.unregister = existing.unregisterPlugin;
+          }
+        }
+      } else {
+        if (typeof existing.subscribe !== "function" && typeof existing.onChange === "function") {
+          existing.subscribe = existing.onChange;
+        }
+        if (typeof existing.onChange !== "function" && typeof existing.subscribe === "function") {
+          existing.onChange = existing.subscribe;
+        }
+        if (!existing._aporiaExtraSubWrapped && !existing._ccExtraSubWrapped && typeof existing.subscribe === "function") {
+          existing._aporiaExtraSubWrapped = true;
+          const origSub = existing.subscribe.bind(existing);
+          const wrappedSub = function (listener) {
+            if (typeof listener !== "function") return () => {};
+            extraListeners.add(listener);
+            const unsubOrig = origSub(listener);
+            return () => {
+              extraListeners.delete(listener);
+              if (typeof unsubOrig === "function") unsubOrig();
+            };
+          };
+          existing.subscribe = wrappedSub;
+          existing.onChange = wrappedSub;
+        }
+        if (!existing._aporiaCapPreservedWrapped && !existing._ccCapPreservedWrapped) {
+          existing._aporiaCapPreservedWrapped = true;
+          const rawReg = existing.registerPlugin;
+          const origRegister = rawReg.bind(existing);
+          existing.registerPlugin = function (descriptor) {
+            const res = origRegister(descriptor);
+            if (res && typeof res === "object" && descriptor && typeof descriptor === "object") {
+              try {
+                for (const k of Object.keys(descriptor)) {
+                  if (!(k in res)) res[k] = descriptor[k];
+                }
+              } catch (_) {}
+            }
+            return res;
+          };
+          if (existing.register === rawReg) existing.register = existing.registerPlugin;
+        }
+      }
+      if (typeof existing.getPlugin !== "function") {
+        existing.getPlugin = function (id) {
+          const cleanId = String(id || "").trim();
+          const list = typeof existing.listPlugins === "function" ? existing.listPlugins() : [];
+          return list.find((p) => p && String(p.id || "").trim() === cleanId) || null;
+        };
+      }
+      if (typeof existing.registerAssetFolder !== "function" || typeof existing.listAssetFolders !== "function") {
+        const extraFolders = new Map();
+        if (typeof existing.registerAssetFolder !== "function") {
+          existing.registerAssetFolder = function (folderPath, meta = {}) {
+            const clean = String(folderPath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+            if (!clean) return false;
+            extraFolders.set(clean.toLowerCase(), Object.assign({ path: clean }, meta || {}));
+            notifyExtra("registerAssetFolder", { path: clean });
+            return true;
+          };
+        }
+        if (typeof existing.listAssetFolders !== "function") {
+          existing.listAssetFolders = function () {
+            const out = new Map();
+            for (const [k, v] of extraFolders.entries()) out.set(k, v);
+            for (const p of typeof existing.listPlugins === "function" ? existing.listPlugins() : []) {
+              const folders = [];
+              if (Array.isArray(p.assetFolders)) folders.push(...p.assetFolders);
+              if (typeof p.getAssetFolders === "function") {
+                try {
+                  const dyn = p.getAssetFolders();
+                  if (Array.isArray(dyn)) folders.push(...dyn);
+                } catch (_) {}
+              }
+              for (const f of folders) {
+                const rawPath = typeof f === "string" ? f : f && f.path;
+                const clean = String(rawPath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+                if (!clean) continue;
+                const key = clean.toLowerCase();
+                if (!out.has(key)) {
+                  out.set(key, {
+                    path: clean,
+                    pluginId: p.id,
+                    category: typeof f === "object" && f ? String(f.category || "") : "",
+                  });
+                }
+              }
+            }
+            return [...out.values()];
+          };
+        }
+      }
+      if (typeof existing.getEgoNeighbors !== "function") {
+        existing.getEgoNeighbors = function (keyOrPath, opts = {}) {
+          const list = typeof existing.listPlugins === "function" ? existing.listPlugins() : [];
+          for (const p of list) {
+            if (p && typeof p.getEgoNeighbors === "function") {
+              try {
+                const res = p.getEgoNeighbors(keyOrPath, opts);
+                if (Array.isArray(res) && res.length) return res;
+              } catch (_) {}
+            }
+          }
+          return [];
+        };
+      }
+      if (typeof existing.focusPaper !== "function") {
+        existing.focusPaper = function (keyOrPath, opts = {}) {
+          const list = typeof existing.listPlugins === "function" ? existing.listPlugins() : [];
+          for (const p of list) {
+            if (p && typeof p.focusPaper === "function") {
+              try {
+                return p.focusPaper(keyOrPath, opts);
+              } catch (_) {}
+            }
+          }
+          return false;
+        };
+      }
+      return existing;
     }
-    return Zotero.ResearcherSuiteRegistry;
+
+    const plugins = new Map();
+    const extraAssetFolders = new Map();
+    const listeners = new Set();
+    const notify = (event, detail) => {
+      for (const fn of [...listeners]) {
+        try { fn(event, detail); } catch (_) {}
+      }
+    };
+    const registerPlugin = (descriptor) => {
+      if (!descriptor || typeof descriptor !== "object" || !descriptor.id) {
+        throw new Error("Suite plugin descriptor requires a non-empty id");
+      }
+      const id = String(descriptor.id).trim();
+      const entry = Object.assign({}, descriptor, {
+        id,
+        name: String(descriptor.name || id).trim(),
+        layer: Number.isFinite(Number(descriptor.layer)) ? Number(descriptor.layer) : 99,
+        version: String(descriptor.version || "").trim(),
+        assetFolders: Array.isArray(descriptor.assetFolders) ? descriptor.assetFolders.slice() : [],
+        registeredAt: new Date().toISOString(),
+      });
+      plugins.set(id, entry);
+      notify("register", entry);
+      return entry;
+    };
+    const unregisterPlugin = (id) => {
+      const key = String(id || "").trim();
+      if (!plugins.has(key)) return false;
+      const prev = plugins.get(key);
+      plugins.delete(key);
+      notify("unregister", prev);
+      return true;
+    };
+    const getPlugin = (id) => plugins.get(String(id || "").trim()) || null;
+    const listPlugins = () => [...plugins.values()].sort((a, b) => a.layer - b.layer || a.name.localeCompare(b.name));
+    const subscribe = (fn) => {
+      if (typeof fn !== "function") return () => {};
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    };
+    host[propName] = {
+      version: "1.3",
+      plugins,
+      registerPlugin,
+      unregisterPlugin,
+      getPlugin,
+      listPlugins,
+      register: registerPlugin,
+      unregister: unregisterPlugin,
+      list: listPlugins,
+      subscribe,
+      onChange: subscribe,
+      registerAssetFolder(folderPath, meta = {}) {
+        const clean = String(folderPath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+        if (!clean) return false;
+        extraAssetFolders.set(clean.toLowerCase(), Object.assign({ path: clean }, meta || {}));
+        notify("registerAssetFolder", { path: clean });
+        return true;
+      },
+      listAssetFolders() {
+        const out = new Map();
+        for (const [k, v] of extraAssetFolders.entries()) out.set(k, v);
+        for (const p of plugins.values()) {
+          const folders = [];
+          if (Array.isArray(p.assetFolders)) folders.push(...p.assetFolders);
+          if (typeof p.getAssetFolders === "function") {
+            try {
+              const dyn = p.getAssetFolders();
+              if (Array.isArray(dyn)) folders.push(...dyn);
+            } catch (_) {}
+          }
+          for (const f of folders) {
+            const rawPath = typeof f === "string" ? f : f && f.path;
+            const clean = String(rawPath || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+            if (!clean) continue;
+            const k = clean.toLowerCase();
+            if (!out.has(k)) {
+              out.set(k, {
+                path: clean,
+                pluginId: p.id,
+                category: typeof f === "object" && f ? String(f.category || "") : "",
+              });
+            }
+          }
+        }
+        return [...out.values()];
+      },
+      getEgoNeighbors(keyOrPath, opts = {}) {
+        for (const p of listPlugins()) {
+          if (p && typeof p.getEgoNeighbors === "function") {
+            try {
+              const res = p.getEgoNeighbors(keyOrPath, opts);
+              if (Array.isArray(res) && res.length) return res;
+            } catch (_) {}
+          }
+        }
+        return [];
+      },
+      focusPaper(keyOrPath, opts = {}) {
+        for (const p of listPlugins()) {
+          if (p && typeof p.focusPaper === "function") {
+            try {
+              return p.focusPaper(keyOrPath, opts);
+            } catch (_) {}
+          }
+        }
+        return false;
+      },
+    };
+    return host[propName];
   }
 
   function registerWithZoteroSuiteRegistry() {
@@ -7136,22 +8289,667 @@
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.12.1",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.0",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
       getActions: () => [
-        { label: "🧪 Launch 60-Second Live Playground", run: () => launchLivePlaygroundNote() },
+        { label: "📖 Open 5-Tab Visual Studio Guide…", run: (w) => openNoteTakerStudioGuide(w) },
+        { label: "🔍 Collection / Library Faceted Taxonomy Digest…", run: (w) => openDigestForCollectionOrLibrary(null, { win: w }) },
+        { label: "🎨 Normalize External / E-Ink Highlight Colors…", run: (w) => openExternalHighlightNormalizerDialog(null, w) },
+        { label: "🌳 Nested Tag Tree Explorer…", run: (w) => openTagTreeWindow(w) },
+        { label: "🧪 Launch 60-Second Live Playground", run: (w) => launchLivePlaygroundNote(w) },
         { label: "🔄 Sync Palette Across Suite", run: () => syncPaletteAcrossSuite() },
       ],
     });
   }
 
+  function getCurrentSlotsList() {
+    const out = [];
+    for (const s of NUMERIC_SLOTS) {
+      const info = slotInfo(s);
+      out.push({ num: String(s), hex: info.hex, name: info.name, label: info.label, enabled: isSlotEnabled(s) });
+    }
+    const soft = slotInfo("soft");
+    out.push({ num: "soft", hex: soft.hex, name: soft.name, label: soft.label, enabled: isSlotEnabled("soft") });
+    return out;
+  }
+
+  function auditPaletteContrast(opts = {}) {
+    if (!_notetakerCore?.auditPaletteContrast) return { slots: [], summary: { enabledCount: 0, darkTextPassAA: 0, lightTextPassAA: 0 } };
+    const merged = Object.assign({ backgroundAlpha: getPref("background.alpha") || "80" }, opts);
+    return _notetakerCore.auditPaletteContrast(getCurrentSlotsList(), merged);
+  }
+
+  function suggestAccessibleHex(hex, bgHex = "#1E1E1E", targetRatio = 4.5) {
+    if (!_notetakerCore?.suggestAccessibleHex) return validHex(hex, "#FFFFFF");
+    return _notetakerCore.suggestAccessibleHex(hex, bgHex, targetRatio);
+  }
+
+  function setDockMode(mode) {
+    const norm = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(mode) : "floating";
+    setPref("bar.dockMode", norm);
+    refreshAll();
+    return norm;
+  }
+
+  function cycleDockMode() {
+    const order = ["floating", "rail-left", "rail-right"];
+    const cur = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
+    return setDockMode(order[(order.indexOf(cur) + 1) % order.length]);
+  }
+
+  async function insertSubcodeChip(editor, rawPath, slot = null, win = null) {
+    const norm = _notetakerCore?.normalizeSubcodePath ? _notetakerCore.normalizeSubcodePath(rawPath) : "";
+    if (!norm) return false;
+    const iframeWin = win || editor?._iframeWindow;
+    const doc = iframeWin?.document;
+    if (editor?._readOnly || (editor?._item && !guardLibraryWrite(editor._item.libraryID, { doc, what: "subcode chips" }))) {
+      return false;
+    }
+    const selText = iframeWin?.getSelection?.()?.toString?.() || "";
+    const html = _notetakerCore.formatSubcodeChipHtml(norm, {
+      slot,
+      selection: selText,
+      backgroundAlpha: "26",
+      highlightAlpha: getPref("background.alpha") || "80",
+    });
+    if (doc && typeof doc.execCommand === "function") {
+      try {
+        doc.execCommand("insertHTML", false, html);
+      } catch (_) {
+        const view = editor?._core?.view || editor?.view;
+        if (view) view.dispatch(view.state.tr.insertText(`#${norm} `));
+      }
+    }
+    try {
+      const recRaw = String(getPref("subcode.recent") || "[]");
+      const rec = JSON.parse(recRaw);
+      const next = [norm, ...(Array.isArray(rec) ? rec : []).filter((p) => p !== norm)].slice(0, 40);
+      setPref("subcode.recent", JSON.stringify(next));
+    } catch (_) {}
+    if (getPref("subcode.syncToItemTags") !== false && editor?._item?.addTag) {
+      try {
+        editor._item.addTag(norm);
+        if (typeof editor._item.saveTx === "function") await editor._item.saveTx();
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  // ── Wave B: CIE76 Color-Snap, Surgical Sync-Zone, 1-Click Citations & Reflow Drawer ──
+
+  function srgbToLab(hex) {
+    const rgb = hexToRgbTuple(hex);
+    if (!rgb) return null;
+    const lin = rgb.map((c) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    const x = (lin[0] * 0.4124564 + lin[1] * 0.3575761 + lin[2] * 0.1804375) / 0.95047;
+    const y = (lin[0] * 0.2126729 + lin[1] * 0.7151522 + lin[2] * 0.0721750) / 1.00000;
+    const z = (lin[0] * 0.0193339 + lin[1] * 0.1191920 + lin[2] * 0.9503041) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const fx = f(x);
+    const fy = f(y);
+    const fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+
+  function cie76DeltaE(hexA, hexB) {
+    const a = srgbToLab(hexA);
+    const b = srgbToLab(hexB);
+    if (!a || !b) return Infinity;
+    const dL = a[0] - b[0];
+    const da = a[1] - b[1];
+    const db = a[2] - b[2];
+    return Math.sqrt(dL * dL + da * da + db * db);
+  }
+
+  function snapHexToNearestPaletteSlot(rawHex, slotsList) {
+    const h = normalizeColorToHex(rawHex);
+    if (!h) return null;
+    const list = Array.isArray(slotsList) && slotsList.length ? slotsList : getCurrentSlotsList().filter((s) => s.enabled && s.num !== "soft");
+    let best = null;
+    let bestDe = Infinity;
+    for (const sl of list) {
+      const sh = normalizeColorToHex(sl.hex);
+      if (!sh) continue;
+      if (sh === h) return { slot: sl, targetHex: sh, deltaE: 0, exact: true };
+      const de = cie76DeltaE(h, sh);
+      if (de < bestDe) {
+        bestDe = de;
+        best = { slot: sl, targetHex: sh, deltaE: Math.round(de * 10) / 10, exact: false };
+      }
+    }
+    return best;
+  }
+
+  function mergeSyncZoneHtml(existingHtml, newSyncInnerHtml, opts = {}) {
+    const rawPresetId = String(opts.presetId || "preset_asstrole_suite").trim();
+    const resolvedTpl =
+      _templateCore && typeof _templateCore.getTemplateById === "function"
+        ? _templateCore.getTemplateById(null, rawPresetId)
+        : null;
+    const presetId = escapeHTMLText(resolvedTpl && resolvedTpl.id ? resolvedTpl.id : rawPresetId);
+    const presetLabel = resolvedTpl && resolvedTpl.name ? escapeHTMLText(resolvedTpl.name) : "";
+    const includeSynthesis = opts.includeSynthesis !== false;
+    const isCompact = resolvedTpl && (resolvedTpl.highlightMode === "bullets" || /compact|minimal/i.test(presetId));
+    const tplBanner = presetLabel && presetId !== "preset_asstrole_suite"
+      ? `<p data-tnt-template-badge="1" style="font-size: 0.85em; color: #64748b; margin: 0 0 6px 0;"><em>Template: ${presetLabel}</em></p>`
+      : "";
+    const bodyHtml = isCompact
+      ? String(newSyncInnerHtml || "").replace(/<blockquote\b/gi, '<div style="margin-left: 10px; border-left: 2px solid #94a3b8; padding-left: 8px;"').replace(/<\/blockquote>/gi, "</div>")
+      : String(newSyncInnerHtml || "");
+    const cur = String(existingHtml || "").trim();
+    // Depth-balanced <div ... data-tnt-sync-zone="1" ...>...</div> surgical replacement
+    const openM = cur ? /<div\b[^>]*\bdata-tnt-sync-zone=["']1["'][^>]*>/i.exec(cur) : null;
+    let obsidianPathAttr = "";
+    if (opts.obsidianPath) {
+      obsidianPathAttr = ` data-obsidian-path="${escapeHTMLText(String(opts.obsidianPath))}"`;
+    } else if (openM) {
+      const obsM = /\bdata-obsidian-path=(?:"([^"]*)"|'([^']*)')/i.exec(openM[0]);
+      if (obsM) {
+        const preservedVal = obsM[1] != null ? obsM[1] : String(obsM[2] || "").replace(/"/g, "&quot;");
+        obsidianPathAttr = ` data-obsidian-path="${preservedVal}"`;
+      }
+    }
+    const syncBlock = `<div data-tnt-sync-zone="1"${obsidianPathAttr} data-tnt-template="${presetId}"${presetLabel ? ` data-tnt-template-name="${presetLabel}"` : ""}>${tplBanner}${bodyHtml}</div>`;
+    if (!cur) {
+      const synth = includeSynthesis ? `<h2>Synthesis &amp; Notes</h2><p></p><hr/>` : "";
+      return { html: `<div data-schema-version="9">${synth}${syncBlock}</div>`, resynced: false };
+    }
+    if (!openM) {
+      return { html: `${cur}\n<hr/>${syncBlock}`, resynced: false };
+    }
+    const startIdx = openM.index;
+    const divTokenRe = /<div\b[^>]*>|<\/div>/gi;
+    divTokenRe.lastIndex = startIdx + openM[0].length;
+    let depth = 1;
+    let closeEnd = -1;
+    let tm;
+    while ((tm = divTokenRe.exec(cur)) !== null) {
+      if (tm[0].startsWith("</")) {
+        depth--;
+        if (depth === 0) {
+          closeEnd = tm.index + tm[0].length;
+          break;
+        }
+      } else {
+        depth++;
+      }
+    }
+    if (closeEnd < 0) {
+      return { html: `${cur}\n<hr/>${syncBlock}`, resynced: false };
+    }
+    const updated = cur.slice(0, startIdx) + syncBlock + cur.slice(closeEnd);
+    return { html: updated, resynced: true };
+  }
+
+  function extractParentCiteMeta(item) {
+    if (!item) return { citekey: "", authorYear: "", title: "" };
+    let title = "";
+    let extra = "";
+    let rawDate = "";
+    let explicitCk = "";
+    try {
+      if (typeof item.getField === "function") {
+        title = String(item.getField("title") || "");
+        extra = String(item.getField("extra") || "");
+        rawDate = String(item.getField("date") || "");
+        try { explicitCk = String(item.getField("citationKey") || ""); } catch (_) {}
+      }
+    } catch (_) {}
+    const ckM = /^\s*(?:Citation Key|tex\.ids)\s*:\s*([^\s,;]+)/im.exec(extra);
+    const yrM = /\b(1[5-9]\d{2}|20\d{2})\b/.exec(rawDate);
+    const year = yrM ? yrM[1] : "";
+    let firstAuthor = "";
+    try {
+      const cs = typeof item.getCreators === "function" ? item.getCreators() : [];
+      if (cs && cs.length) firstAuthor = String(cs[0].lastName || cs[0].name || "").trim();
+    } catch (_) {}
+    const citekey = explicitCk || (ckM ? ckM[1] : "") || (firstAuthor && year ? firstAuthor.toLowerCase().replace(/[^a-z0-9]+/g, "") + year : "");
+    const authorYear = [firstAuthor, year].filter(Boolean).join(", ");
+    return { citekey, authorYear, title, firstAuthor, year };
+  }
+
+  function formatAnnotationCitation(itemMeta, pageDisplay, linkUrl, fmt = "apa-zlink") {
+    const m = itemMeta || {};
+    const ck = String(m.citekey || "").replace(/^@/, "").trim();
+    const pg = String(pageDisplay || m.pageDisplay || "").trim();
+    const url = String(linkUrl || m.linkUrl || "").trim();
+    const text = String(m.text || "").trim();
+    const ay = String(m.sourceAuthorYear || m.authorYear || "").trim();
+    if (fmt === "pandoc") {
+      if (ck) return `[@${ck}${pg ? `, p. ${pg}` : ""}]`;
+      return text ? `"${text}"${pg ? ` (p. ${pg})` : ""}` : `(${ay || "Source"}${pg ? `, p. ${pg}` : ""})`;
+    }
+    if (fmt === "latex") {
+      if (ck) return `\\cite${pg ? `[p.~${pg}]` : ""}{${ck}}`;
+      return text ? `"${text}"` : "";
+    }
+    const locLabel = ay ? `${ay}${pg ? `, p. ${pg}` : ""}` : (pg ? `p. ${pg}` : "PDF");
+    const linkPart = url ? ` ([${locLabel}](${url}))` : ` (${locLabel})`;
+    return text ? `"${text}"${linkPart}` : `[${locLabel}](${url})`;
+  }
+
+  function copyReaderAnnotationCite(att, ann, fmt = "pandoc") {
+    const parent = att?.parentID ? Zotero.Items.get(att.parentID) : att;
+    const meta = extractParentCiteMeta(parent);
+    const pageLabel = String(ann?.annotationPageLabel || "").trim();
+    let pdfPage = 1;
+    try {
+      const pos = typeof ann.annotationPosition === "string" ? JSON.parse(ann.annotationPosition) : ann.annotationPosition;
+      if (pos && Number.isInteger(pos.pageIndex)) pdfPage = pos.pageIndex + 1;
+    } catch (_) {}
+    const pageDisplay = pageLabel || String(pdfPage);
+    const linkUrl = zoteroOpenPdfURL(att, pdfPage, ann.key);
+    const formatted = formatAnnotationCitation(
+      { text: String(ann.annotationText || "").replace(/\s+/g, " ").trim(), citekey: meta.citekey, sourceAuthorYear: meta.authorYear },
+      pageDisplay,
+      linkUrl,
+      fmt
+    );
+    Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(formatted);
+    toastError(Zotero.getMainWindow(), "Taxonomy Note-Taker", `Copied ${fmt === "pandoc" ? "Pandoc citation" : "Quote + Z-Link"}: ${formatted.slice(0, 64)}`, 2600);
+    return formatted;
+  }
+
+  async function previewExternalHighlightSnap(itemsOrScope) {
+    let arr = [];
+    if (Array.isArray(itemsOrScope) && itemsOrScope.length) arr = itemsOrScope;
+    else {
+      const win = Zotero.getMainWindow();
+      const sel = win?.ZoteroPane?.getSelectedItems?.() || [];
+      if (sel.length) arr = sel;
+      else {
+        const col = getActiveZoteroCollection(win?.ZoteroPane);
+        if (col && typeof col.getChildItems === "function") arr = col.getChildItems() || [];
+      }
+    }
+    const atts = await resolvePDFAttachmentsFromItems(arr);
+    const activeSlots = getCurrentSlotsList().filter((s) => s.enabled && s.num !== "soft");
+    const colorBuckets = new Map();
+    const targets = [];
+
+    for (const att of atts) {
+      if (!att || att.deleted || typeof att.getAnnotations !== "function") continue;
+      if (typeof att.isFileAttachment === "function" && !att.isFileAttachment()) continue;
+      let attAnns = [];
+      try {
+        attAnns = att.getAnnotations() || [];
+      } catch (e) {
+        logError(e);
+        continue;
+      }
+      for (const ann of attAnns) {
+        if (!ann || ann.deleted) continue;
+        const curHex = normalizeColorToHex(ann.annotationColor || "");
+        if (!curHex) continue;
+        const snap = snapHexToNearestPaletteSlot(curHex, activeSlots);
+        if (!snap || snap.exact) continue;
+        targets.push({ ann, curHex, targetHex: snap.targetHex, slot: snap.slot, deltaE: snap.deltaE });
+        if (!colorBuckets.has(curHex)) {
+          colorBuckets.set(curHex, {
+            sourceHex: curHex,
+            targetHex: snap.targetHex,
+            slotNum: snap.slot.num,
+            slotName: snap.slot.name,
+            deltaE: snap.deltaE,
+            count: 0,
+          });
+        }
+        colorBuckets.get(curHex).count++;
+      }
+    }
+    return {
+      attachmentCount: atts.length,
+      offPaletteCount: targets.length,
+      buckets: [...colorBuckets.values()].sort((a, b) => b.count - a.count),
+      targets,
+    };
+  }
+
+  async function applyExternalHighlightSnap(previewResult) {
+    const targets = (previewResult && Array.isArray(previewResult.targets)) ? previewResult.targets : [];
+    let updated = 0;
+    let skippedReadOnly = 0;
+    const readOnlyLibsWarned = new Set();
+    for (const t of targets) {
+      if (!t.ann || t.ann.deleted) continue;
+      const libKey = t.ann.libraryID || Zotero.Libraries?.userLibraryID || 1;
+      if (readOnlyLibsWarned.has(libKey)) {
+        skippedReadOnly++;
+        continue;
+      }
+      if (!guardLibraryWrite(libKey, { what: "highlight normalization" })) {
+        readOnlyLibsWarned.add(libKey);
+        skippedReadOnly++;
+        continue;
+      }
+      // Zotero 7-10 item.js strictly validates annotationColor against /#[a-f0-9]{6}/ (lowercase only)
+      t.ann.annotationColor = String(t.targetHex || "#ffd400").toLowerCase();
+      await t.ann.saveTx();
+      updated++;
+    }
+    return { updated, skippedReadOnly };
+  }
+
+  async function openExternalHighlightNormalizerDialog(itemsOrScope, hostWin) {
+    const win = hostWin || Zotero.getMainWindow();
+    const preview = await previewExternalHighlightSnap(itemsOrScope);
+    if (!preview.attachmentCount) {
+      toastError(win, "Taxonomy Note-Taker", "Select PDF items or a collection first to normalize external / E-Ink highlight colors.");
+      return preview;
+    }
+    if (!preview.offPaletteCount) {
+      toastError(win, "Taxonomy Note-Taker", `All PDF highlights across ${preview.attachmentCount} PDF(s) already match your active 9-slot palette!`);
+      return preview;
+    }
+    const lines = preview.buckets.map(
+      (b) => `• ${b.sourceHex} → Slot ${b.slotNum} ${b.slotName} (${b.targetHex}, ΔE*=${b.deltaE}) — ${b.count} highlight(s)`
+    );
+    const msg = [
+      `Found ${preview.offPaletteCount} off-palette / external E-Ink PDF highlight(s) across ${preview.attachmentCount} PDF(s):`,
+      "",
+      ...lines.slice(0, 12),
+      "",
+      "Snap these external highlights to their nearest perceptual CIE76 Lab Taxonomy slots?",
+    ].join("\n");
+    const ok = Services.prompt.confirm(win, "Taxonomy Note-Taker — External / E-Ink Highlight Color-Snap Preview", msg);
+    if (!ok) return Object.assign({}, preview, { applied: false, updated: 0 });
+    const res = await applyExternalHighlightSnap(preview);
+    toastError(win, "Taxonomy Note-Taker", `Normalized ${res.updated} external PDF highlight(s) to your active 9-slot palette.`, 3200);
+    return Object.assign({}, preview, { applied: true, updated: res.updated });
+  }
+
+  async function openDigestForCollectionOrLibrary(collectionOrNull, opts = {}) {
+    const win = opts.win || Zotero.getMainWindow();
+    const col = collectionOrNull || getActiveZoteroCollection(win?.ZoteroPane) || null;
+    let items = [];
+    let scopeTitle = "Library Digest";
+    if (col && typeof col.getChildItems === "function") {
+      items = col.getChildItems() || [];
+      scopeTitle = col.name || "Collection";
+    } else {
+      const sel = win?.ZoteroPane?.getSelectedItems?.() || [];
+      if (sel.length) {
+        items = sel;
+        scopeTitle = sel.length === 1 ? (sel[0].getField?.("title") || "Selected Item") : `Selected (${sel.length} items)`;
+      } else {
+        items = (await Zotero.Items.getAll(Zotero.Libraries.userLibraryID, true, false)).slice(0, 120);
+        scopeTitle = "My Library (Recent 120)";
+      }
+    }
+    return openDigestFromItems(items, { win, modal: Boolean(opts.modal), titleOverride: scopeTitle });
+  }
+
+  async function readPassageAloud(rawText, hostWin) {
+    const win = hostWin || Zotero.getMainWindow();
+    const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+    if (!clean) return false;
+    if (clean.split(/\s+/).length <= 3 && clean.length <= 40) {
+      return pronounceText(clean, null, win);
+    }
+    if (win && win.speechSynthesis && typeof win.SpeechSynthesisUtterance === "function") {
+      try {
+        win.speechSynthesis.cancel();
+        const sentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+        for (const s of sentences) {
+          const trimmed = s.trim();
+          if (!trimmed) continue;
+          const utt = new win.SpeechSynthesisUtterance(trimmed);
+          utt.lang = getPref("pronunciation.accent") === "gb" ? "en-GB" : "en-US";
+          win.speechSynthesis.speak(utt);
+        }
+        return true;
+      } catch (_) {}
+    }
+    return pronounceText(clean.slice(0, 80), null, win);
+  }
+
+  async function extractReflowParagraphsForReader(reader, zoteroOverride = null) {
+    const z = zoteroOverride || (typeof Zotero !== "undefined" ? Zotero : null);
+    if (!reader?.itemID) return { pageNum: 1, paragraphs: [] };
+    const pageIndex = Number.isInteger(reader._state?.pageIndex) && reader._state.pageIndex >= 0 ? reader._state.pageIndex : 0;
+    const pageNum = pageIndex + 1;
+    let rawPageText = "";
+    try {
+      const pdfDoc =
+        reader._internalReader?._pdfDocument ||
+        reader._internalReader?._primaryView?._pdfDocument ||
+        reader._iframeWindow?.PDFViewerApplication?.pdfDocument ||
+        reader.pdfDocument ||
+        null;
+      if (pdfDoc && typeof pdfDoc.getPage === "function") {
+        const page = await pdfDoc.getPage(pageNum);
+        const tc = page && typeof page.getTextContent === "function" ? await page.getTextContent() : null;
+        if (tc && Array.isArray(tc.items)) {
+          let buf = "";
+          for (const it of tc.items) {
+            if (!it || typeof it.str !== "string") continue;
+            buf += it.str + (it.hasEOL ? "\n" : " ");
+          }
+          rawPageText = buf.trim();
+        }
+      }
+    } catch (_) {}
+    if (!rawPageText) {
+      try {
+        if (z?.PDFWorker && typeof z.PDFWorker.getFullText === "function") {
+          const ft = await z.PDFWorker.getFullText(reader.itemID, pageNum);
+          if (ft && Array.isArray(ft.pages) && ft.pages[pageIndex]) {
+            rawPageText = String(ft.pages[pageIndex].text || ft.pages[pageIndex] || "");
+          } else if (ft && typeof ft.text === "string") {
+            const splitPages = ft.text.split("\f");
+            if (splitPages.length > pageIndex) {
+              rawPageText = String(splitPages[pageIndex] || "").trim().slice(0, 12000);
+            } else if (pageIndex === 0) {
+              rawPageText = String(splitPages[0] || ft.text).trim().slice(0, 6000);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (!rawPageText && z?.Items) {
+      try {
+        const att = typeof z.Items.getAsync === "function" ? await z.Items.getAsync(reader.itemID) : z.Items.get(reader.itemID);
+        const allAnns = (att?.getAnnotations?.() || []).filter((a) => !a.deleted && a.annotationText);
+        const pageAnns = allAnns.filter((a) => {
+          try {
+            const pos = typeof a.annotationPosition === "string" ? JSON.parse(a.annotationPosition) : a.annotationPosition;
+            if (pos && Number.isInteger(pos.pageIndex)) return pos.pageIndex === pageIndex;
+          } catch (_) {}
+          return pageIndex === 0;
+        });
+        rawPageText = pageAnns.map((a) => a.annotationText).join("\n\n");
+      } catch (_) {}
+    }
+    const rejoined = String(rawPageText || "")
+      .replace(/(\w)-\r?\n(\w)/g, "$1$2")
+      .replace(/[ \t]+/g, " ");
+    const paragraphs = rejoined
+      .replace(/([.!?])\s*\n/g, "$1\n\n")
+      .split(/\n{2,}/)
+      .map((p) => p.replace(/\s+/g, " ").trim())
+      .filter((p) => p.length >= 18);
+    return { pageNum, paragraphs: paragraphs.length ? paragraphs : [`No extractable text layer found on PDF page ${pageNum}.`] };
+  }
+
+  async function openReaderReflowDrawer(reader) {
+    const doc = reader?._iframeWindow?.document;
+    const win = reader?._iframeWindow || Zotero.getMainWindow();
+    if (!doc || !doc.body) return false;
+    const existing = doc.getElementById("tnt-reflow-drawer");
+    if (existing) {
+      try { win.speechSynthesis?.cancel?.(); } catch (_) {}
+      existing.remove();
+      return false;
+    }
+    const { pageNum, paragraphs } = await extractReflowParagraphsForReader(reader);
+    let activeIdx = 0;
+
+    const drawer = doc.createElement("div");
+    drawer.id = "tnt-reflow-drawer";
+    drawer.style.cssText = "position:fixed;top:42px;right:12px;bottom:12px;width:min(420px,46vw);z-index:9999;display:flex;flex-direction:column;background:#0f172a;color:#f1f5f9;border:1px solid rgba(52,211,153,0.45);border-radius:10px;box-shadow:0 16px 38px rgba(0,0,0,0.45);font-family:Georgia,serif;overflow:hidden;";
+
+    const head = doc.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#1e293b;border-bottom:1px solid rgba(148,163,184,0.25);font-family:system-ui,sans-serif;font-size:12px;";
+    const titleSpan = doc.createElement("strong");
+    titleSpan.textContent = `Reflow Reader · Page ${pageNum} (${paragraphs.length} para)`;
+    head.appendChild(titleSpan);
+
+    const ctrls = doc.createElement("div");
+    ctrls.style.cssText = "display:flex;align-items:center;gap:4px;";
+    const mkBtn = (lbl, tip, fn) => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.textContent = lbl;
+      b.title = tip;
+      b.style.cssText = "padding:3px 7px;border-radius:5px;border:1px solid rgba(148,163,184,0.35);background:rgba(148,163,184,0.12);color:#f1f5f9;font-size:11px;cursor:pointer;";
+      b.addEventListener("click", fn);
+      return b;
+    };
+
+    const body = doc.createElement("div");
+    body.style.cssText = "flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.6;";
+
+    const highlightActive = () => {
+      const nodes = body.querySelectorAll(".tnt-reflow-para");
+      nodes.forEach((n, idx) => {
+        n.style.background = idx === activeIdx ? "rgba(52,211,153,0.16)" : "transparent";
+        n.style.borderLeft = idx === activeIdx ? "3px solid #34d399" : "3px solid transparent";
+        if (idx === activeIdx) {
+          try { n.scrollIntoView({ block: "nearest" }); } catch (_) {}
+        }
+      });
+    };
+
+    const speakCurrent = () => {
+      highlightActive();
+      void readPassageAloud(paragraphs[activeIdx] || "", Zotero.getMainWindow());
+    };
+
+    ctrls.appendChild(mkBtn("⏮", "Previous paragraph", () => { activeIdx = Math.max(0, activeIdx - 1); speakCurrent(); }));
+    ctrls.appendChild(mkBtn("▶ Read", "Read active paragraph aloud", () => speakCurrent()));
+    ctrls.appendChild(mkBtn("⏹", "Stop audio", () => { try { Zotero.getMainWindow()?.speechSynthesis?.cancel?.(); } catch (_) {} }));
+    ctrls.appendChild(mkBtn("⏭", "Next paragraph", () => { activeIdx = Math.min(paragraphs.length - 1, activeIdx + 1); speakCurrent(); }));
+    ctrls.appendChild(mkBtn("✕", "Close Reflow Drawer", () => { try { Zotero.getMainWindow()?.speechSynthesis?.cancel?.(); } catch (_) {} drawer.remove(); }));
+    head.appendChild(ctrls);
+    drawer.appendChild(head);
+
+    paragraphs.forEach((pTxt, idx) => {
+      const pEl = doc.createElement("div");
+      pEl.className = "tnt-reflow-para";
+      pEl.style.cssText = "padding:6px 8px;border-radius:6px;cursor:pointer;";
+      pEl.textContent = pTxt;
+      pEl.addEventListener("click", () => {
+        activeIdx = idx;
+        speakCurrent();
+      });
+      body.appendChild(pEl);
+    });
+    drawer.appendChild(body);
+    doc.body.appendChild(drawer);
+    highlightActive();
+    return true;
+  }
+
+  function attachCollectionMenu(win) {
+    if (isDead(win) || !win.document) return;
+    const doc = win.document;
+    const popup = doc.getElementById("zotero-collectionmenu");
+    if (!popup || colMenuListeners.some((r) => r.popup === popup)) return;
+    const COL_CLS = `${NS}-col-menu`;
+    const clear = () => {
+      try { popup.querySelectorAll(`.${COL_CLS}`).forEach((n) => n.remove()); } catch (_) {}
+    };
+    const onShowing = (ev) => {
+      if (ev.target !== popup) return;
+      clear();
+      if (!alive) return;
+      if (Zotero.ResearcherSuiteRegistry?.isMenuConsolidated?.()) return;
+      const col = getActiveZoteroCollection(win.ZoteroPane);
+      if (!col) return;
+      const sep = doc.createXULElement("menuseparator");
+      sep.className = COL_CLS;
+      const miDig = doc.createXULElement("menuitem");
+      miDig.id = `${NS}-colmenu-digest`;
+      miDig.className = COL_CLS;
+      miDig.setAttribute("label", "🔍 Collection Taxonomy Digest (All · Manual · [AI])…");
+      miDig.addEventListener("command", () => openDigestForCollectionOrLibrary(col, { win }).catch(logError));
+      const miSnap = doc.createXULElement("menuitem");
+      miSnap.id = `${NS}-colmenu-color-snap`;
+      miSnap.className = COL_CLS;
+      miSnap.setAttribute("label", "🎨 Normalize External / E-Ink Highlight Colors in Collection…");
+      miSnap.addEventListener("command", () => {
+        const items = typeof col.getChildItems === "function" ? col.getChildItems() : [];
+        openExternalHighlightNormalizerDialog(items, win).catch(logError);
+      });
+      popup.append(sep, miDig, miSnap);
+    };
+    const onHidden = (ev) => { if (ev.target === popup) clear(); };
+    popup.addEventListener("popupshowing", onShowing);
+    popup.addEventListener("popuphidden", onHidden);
+    colMenuListeners.push({ popup, onShowing, onHidden, cls: COL_CLS });
+  }
+
+  function detachCollectionMenu(win) {
+    if (isDead(win) || !win.document) return;
+    const popup = win.document.getElementById("zotero-collectionmenu");
+    for (let i = colMenuListeners.length - 1; i >= 0; i--) {
+      const rec = colMenuListeners[i];
+      if (!popup || rec.popup === popup) {
+        if (!isDead(rec.popup)) {
+          try {
+            rec.popup.removeEventListener("popupshowing", rec.onShowing);
+            rec.popup.removeEventListener("popuphidden", rec.onHidden);
+            rec.popup.querySelectorAll(`.${rec.cls}`).forEach((n) => n.remove());
+          } catch (_) {}
+        }
+        colMenuListeners.splice(i, 1);
+      }
+    }
+  }
+
+  function convertObsidianMarkdownToZoteroHtmlSafe(mdText, opts = {}) {
+    if (_notetakerCore && typeof _notetakerCore.convertObsidianMarkdownToZoteroHtml === "function") {
+      const slotColors = {};
+      try {
+        const pal = typeof loadPalette === "function" ? loadPalette() : [];
+        for (const sl of pal || []) {
+          if (sl && sl.num && sl.hex) slotColors[String(sl.num)] = sl.hex;
+        }
+      } catch (_) {}
+      return _notetakerCore.convertObsidianMarkdownToZoteroHtml(mdText, Object.assign({ slotColors }, opts || {}));
+    }
+    return `<p>${escapeHTMLText(String(mdText || ""))}</p>`;
+  }
+
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.12.1",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.0",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
+      NotetakerCore: _notetakerCore,
+      TemplateCore: _templateCore,
+      convertObsidianMarkdownToZoteroHtml: convertObsidianMarkdownToZoteroHtmlSafe,
+      srgbToLab,
+      cie76DeltaE,
+      snapHexToNearestPaletteSlot,
+      mergeSyncZoneHtml,
+      formatAnnotationCitation,
+      previewExternalHighlightSnap,
+      applyExternalHighlightSnap,
+      openExternalHighlightNormalizerDialog,
+      openDigestForCollectionOrLibrary,
+      readPassageAloud,
+      openReaderReflowDrawer,
+      auditPaletteContrast,
+      suggestAccessibleHex,
+      setDockMode,
+      cycleDockMode,
+      insertSubcodeChip,
       CURATED_FONTS,
       slotInfo,
       inspectLibraryWriteCaps,
@@ -7194,6 +8992,14 @@
       renderVisualSummaryCardSVG,
       renderTaxonomyKeyCardSVG,
       insertTaxonomyCardInEditor,
+      TagTreeCore: _tagTreeCore,
+      openTagTreeWindow,
+      collectLibraryTagSnapshot,
+      renameTagSubtree,
+      copyAnnotationAnchor,
+      linkAnnotationToCopied,
+      jumpToLinkedAnnotation,
+      insertPinnedDiagramRef,
       noteHtmlToObsidianMarkdown,
       copyEditorAsObsidianMarkdown,
       batchPreviewNotes,
@@ -7235,20 +9041,27 @@
         for (const win of Zotero.getMainWindows()) {
           addToolsMenuItem(win);
           attachItemMenu(win);
+          attachCollectionMenu(win);
           attachGroupStandardBanner(win);
         }
-        for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
+        for (const ed of Zotero.Notes?._editorInstances || []) attachEditor(ed).catch(logError);
         log(`v${addonVersion} started`);
       },
       async onMainWindowLoad(win) {
         addToolsMenuItem(win);
         attachItemMenu(win);
+        attachCollectionMenu(win);
         attachGroupStandardBanner(win);
-        for (const ed of Zotero.Notes._editorInstances || []) attachEditor(ed).catch(logError);
+        for (const ed of Zotero.Notes?._editorInstances || []) attachEditor(ed).catch(logError);
       },
       async onMainWindowUnload(win) {
+        try {
+          const pg = win?.AporiaPipelineGuideZotero || (typeof AporiaPipelineGuideZotero !== "undefined" ? AporiaPipelineGuideZotero : null);
+          pg?.teardownZoteroWindowOverlays?.(win);
+        } catch (_) {}
         removeToolsMenuItem(win);
         detachItemMenu(win);
+        detachCollectionMenu(win);
         detachGroupStandardBanner(win);
         sweepDead();
       },
@@ -7261,9 +9074,41 @@
         } catch (_) {}
         unpatchRegister();
         for (const win of Zotero.getMainWindows()) {
+          try {
+            const pg = win?.AporiaPipelineGuideZotero || (typeof AporiaPipelineGuideZotero !== "undefined" ? AporiaPipelineGuideZotero : null);
+            pg?.teardownZoteroWindowOverlays?.(win);
+          } catch (_) {}
           removeToolsMenuItem(win);
           detachItemMenu(win);
+          detachCollectionMenu(win);
+          try { win?.speechSynthesis?.cancel?.(); } catch (_) {}
         }
+        for (const rdr of Zotero.Reader?._readers || []) {
+          try { rdr?._iframeWindow?.speechSynthesis?.cancel?.(); } catch (_) {}
+          try { rdr?._iframeWindow?.document?.getElementById?.("tnt-reflow-drawer")?.remove?.(); } catch (_) {}
+        }
+        for (const dlg of [..._openDialogs]) {
+          try { if (dlg && !isDead(dlg) && !dlg.closed) dlg.close(); } catch (_) {}
+        }
+        _openDialogs.clear();
+        try {
+          if (typeof Services !== "undefined" && Services.wm && typeof Services.wm.getEnumerator === "function") {
+            const en = Services.wm.getEnumerator(null);
+            while (en && en.hasMoreElements()) {
+              const w = en.getNext();
+              const docId = w?.document?.documentElement?.id || "";
+              const wName = String(w?.name || "");
+              if (
+                docId === "tnt-digest-window" ||
+                docId === "tnt-tag-tree-window" ||
+                wName === "tnt-digest" ||
+                wName === "tnt-tag-tree-window"
+              ) {
+                try { if (!w.closed) w.close(); } catch (_) {}
+              }
+            }
+          }
+        } catch (_) {}
         detachGroupStandardBanner(null);
         for (const id of prefObservers.splice(0)) {
           try {
@@ -7279,6 +9124,12 @@
             /* ignore */
           }
           readerHandler = null;
+        }
+        if (readerViewHandler) {
+          try {
+            Zotero.Reader.unregisterEventListener("createViewContextMenu", readerViewHandler);
+          } catch (_) {}
+          readerViewHandler = null;
         }
         if (readerToolbarHandler) {
           try {
@@ -7340,6 +9191,15 @@
       rgbDistance,
       colorDistance: rgbDistance,
       formatSlotDotHTML,
+      srgbToLab,
+      cie76DeltaE,
+      snapHexToNearestPaletteSlot,
+      mergeSyncZoneHtml,
+      formatAnnotationCitation,
+      convertObsidianMarkdownToZoteroHtml: convertObsidianMarkdownToZoteroHtmlSafe,
+      ensureZoteroSuiteRegistry,
+      extractReflowParagraphsForReader,
+      isLibraryEditable,
     };
   }
 })();

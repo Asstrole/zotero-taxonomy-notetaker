@@ -82,6 +82,12 @@ pref("extensions.taxonomy-notetaker.bar.showModeUnderline", true);
 pref("extensions.taxonomy-notetaker.bar.showFormatMenu", true);
 pref("extensions.taxonomy-notetaker.bar.showClearButton", true);
 pref("extensions.taxonomy-notetaker.bar.showCardButton", true);
+pref("extensions.taxonomy-notetaker.bar.showSubcodeButton", true);
+// "floating" | "rail-left" | "rail-right"
+pref("extensions.taxonomy-notetaker.bar.dockMode", "floating");
+pref("extensions.taxonomy-notetaker.bar.railCollapsed", false);
+pref("extensions.taxonomy-notetaker.subcode.syncToItemTags", true);
+pref("extensions.taxonomy-notetaker.subcode.recent", "[]");
 pref("extensions.taxonomy-notetaker.bar.showPronounce", true);
 // "us" | "gb"
 pref("extensions.taxonomy-notetaker.pronunciation.accent", "us");
@@ -124,3 +130,7 @@ pref("extensions.taxonomy-notetaker.reader.pronounceItem", true);
 pref("extensions.taxonomy-notetaker.reader.noteTarget", "citekey");
 pref("extensions.taxonomy-notetaker.reader.notePathTemplate", "@{citekey}");
 pref("extensions.taxonomy-notetaker.reader.secondLaunchDelayMs", 900);
+// Visual Child-Note Sync Zone & Reflow Reader
+pref("extensions.taxonomy-notetaker.summary.templatePreset", "preset_asstrole_suite");
+pref("extensions.taxonomy-notetaker.summary.includeSynthesisZone", true);
+pref("extensions.taxonomy-notetaker.summary.surgicalResync", true);

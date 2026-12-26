@@ -8,12 +8,33 @@ window.TaxonomyNotetakerPrefs = {
 
   init() {
     try {
+      if (window.AporiaPipelineGuideZotero && typeof window.AporiaPipelineGuideZotero.enhancePreferenceBrandRow === "function") {
+        window.AporiaPipelineGuideZotero.enhancePreferenceBrandRow(document, {
+          rowSelector: ".tnt-brand-row",
+          textMarkId: "tnt-pref-aa-btn",
+          sealId: "tnt-pref-aa-seal",
+          stageId: "l1",
+          sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+          sourcePluginName: "Taxonomy Note-Taker Preferences (Zotero)",
+        });
+      }
       this.initSuiteStrip();
       this.showDetectedLibraryID();
       this.showAiBridgeStatus();
       this.initFontSelector();
       this.initPalettePresets();
+      this.initWcagAuditor();
       this.initBatchTools();
+
+      const aaBtn = document.getElementById("tnt-pref-aa-btn");
+      if (aaBtn && !aaBtn._tntBound) {
+        aaBtn._tntBound = true;
+        aaBtn.addEventListener("click", () => {
+          const cc = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow;
+          if (typeof cc === "function") cc({ parentWin: window, tab: "cockpit" });
+          else document.getElementById("tnt-quick-start")?.click?.();
+        });
+      }
 
       const reset = document.getElementById("tnt-reset-palette");
       if (reset && !reset._tntBound) {
@@ -200,7 +221,7 @@ window.TaxonomyNotetakerPrefs = {
     const updateColorRowVisibility = () => {
       if (!colorsRow || !actionSel) return;
       const act = actionSel.value;
-      colorsRow.style.display = act === "replace" || act === "strip_specific" ? "flex" : "none";
+      colorsRow.style.display = act === "replace" || act === "recolor_all_marks" || act === "strip_specific" ? "flex" : "none";
     };
     if (actionSel) {
       actionSel.addEventListener("change", updateColorRowVisibility);
@@ -432,6 +453,93 @@ window.TaxonomyNotetakerPrefs = {
     }
   },
 
+  initWcagAuditor() {
+    const fixDarkBtn = document.getElementById("tnt-wcag-fix-dark");
+    const fixLightBtn = document.getElementById("tnt-wcag-fix-light");
+    if (!fixDarkBtn || fixDarkBtn._tntBound) return;
+    fixDarkBtn._tntBound = true;
+
+    for (const s of this.SLOTS) {
+      const col = document.getElementById(`tnt-color-${s}`);
+      if (col && !col._tntWcagBound) {
+        col._tntWcagBound = true;
+        col.addEventListener("input", () => this.refreshWcagBadges(s, col.value));
+        col.addEventListener("change", () => this.refreshWcagBadges());
+      }
+      const cb = document.getElementById(`tnt-show-${s}`);
+      if (cb && !cb._tntWcagBound) {
+        cb._tntWcagBound = true;
+        cb.addEventListener("command", () => setTimeout(() => this.refreshWcagBadges(), 20));
+      }
+    }
+
+    const applyAutoFix = (bgHex, label) => {
+      const api = Zotero.TaxonomyNotetaker?.api;
+      if (!api?.suggestAccessibleHex) return;
+      let fixed = 0;
+      for (const s of this.SLOTS) {
+        if (Zotero.Prefs.get(`${this.PREF}color.${s}.enabled`, true) === false) continue;
+        const cur = String(Zotero.Prefs.get(`${this.PREF}color.${s}.hex`, true) || "");
+        const next = api.suggestAccessibleHex(cur, bgHex, 4.5);
+        if (next && next.toUpperCase() !== cur.toUpperCase()) {
+          Zotero.Prefs.set(`${this.PREF}color.${s}.hex`, next, true);
+          fixed++;
+        }
+      }
+      this.refreshColorInputsFromPrefs();
+      this.refreshWcagBadges();
+      this.setPaletteStatus(
+        fixed > 0
+          ? `Adjusted ${fixed} active slot(s) to meet WCAG 2.1 AA (≥ 4.5:1) on ${label} background.`
+          : `All active slots already pass WCAG 2.1 AA (≥ 4.5:1) on ${label} background.`
+      );
+    };
+
+    fixDarkBtn.addEventListener("command", () => applyAutoFix("#1E1E1E", "Dark"));
+    if (fixLightBtn) fixLightBtn.addEventListener("command", () => applyAutoFix("#FFFFFF", "Light"));
+    this.refreshWcagBadges();
+  },
+
+  refreshWcagBadges(overrideSlot = null, overrideHex = null) {
+    const api = Zotero.TaxonomyNotetaker?.api;
+    const core = api?.NotetakerCore;
+    if (!core?.auditSlotContrast) return;
+    const NS = "http://www.w3.org/1999/xhtml";
+    const bgAlpha = String(Zotero.Prefs.get(`${this.PREF}background.alpha`, true) || "80");
+    let enabled = 0;
+    let dPass = 0;
+    let lPass = 0;
+    for (const s of this.SLOTS) {
+      const cell = document.getElementById(`tnt-wcag-${s}`);
+      const isOn = Zotero.Prefs.get(`${this.PREF}color.${s}.enabled`, true) !== false;
+      const hex = overrideSlot === s && overrideHex
+        ? overrideHex
+        : String(Zotero.Prefs.get(`${this.PREF}color.${s}.hex`, true) || "#FFD400");
+      const res = core.auditSlotContrast({ num: s, hex, enabled: isOn }, { backgroundAlpha: bgAlpha });
+      if (isOn) {
+        enabled++;
+        if (res.darkText.passAA) dPass++;
+        if (res.lightText.passAA) lPass++;
+      }
+      if (!cell) continue;
+      while (cell.firstChild) cell.removeChild(cell.firstChild);
+      const mkPill = (icon, info) => {
+        const sp = document.createElementNS(NS, "span");
+        const cls = info.passAA ? "is-pass" : info.ratio >= 3.0 ? "is-warn" : "is-fail";
+        sp.className = `tnt-wcag-pill ${cls}`;
+        sp.textContent = `${icon} ${info.ratio.toFixed(1)} ${info.grade}`;
+        sp.title = `${icon === "🌙" ? "Dark" : "Light"} text ${info.ratio.toFixed(2)}:1 (${info.grade})`;
+        return sp;
+      };
+      cell.appendChild(mkPill("🌙", res.darkText));
+      cell.appendChild(mkPill("☀", res.lightText));
+    }
+    const sum = document.getElementById("tnt-wcag-summary");
+    if (sum) {
+      sum.textContent = `WCAG 2.1 AA (${enabled} active): Dark text ${dPass}/${enabled} · Light text ${lPass}/${enabled}`;
+    }
+  },
+
   refreshColorInputsFromPrefs() {
     for (const s of this.SLOTS) {
       const cb = document.getElementById(`tnt-show-${s}`);
@@ -446,6 +554,7 @@ window.TaxonomyNotetakerPrefs = {
         el.value = String(Zotero.Prefs.get(`${this.PREF}color.${s}.label`, true) || "");
       }
     }
+    this.refreshWcagBadges?.();
   },
 
   resetPalette() {
@@ -456,6 +565,7 @@ window.TaxonomyNotetakerPrefs = {
     }
     Zotero.Prefs.clear(`${this.PREF}background.alpha`, true);
     Zotero.Prefs.clear(`${this.PREF}underline.thickness`, true);
+    this.refreshWcagBadges?.();
     this.setPaletteStatus("Palette reset to defaults.");
   },
 
@@ -532,14 +642,28 @@ window.TaxonomyNotetakerPrefs = {
     if (qsBtn && !qsBtn._tntBound) {
       qsBtn._tntBound = true;
       qsBtn.addEventListener("command", () => {
+        const pgz = window.AporiaPipelineGuideZotero;
+        if (pgz && typeof pgz.openStudioGuideDialog === "function") {
+          pgz.openStudioGuideDialog(document, "taxonomy-notetaker", {
+            actions: [
+              {
+                label: "🧪 Try 60-Second Live Playground",
+                accent: true,
+                closeOnClick: true,
+                onClick: () => {
+                  api?.launchLivePlaygroundNote?.(window).then((res) => {
+                    if (res) setSuiteMsg(`🧪 Opened 60-Second Live Playground Note (${res.key}).`);
+                  });
+                },
+              },
+            ],
+          });
+          return;
+        }
         const launchNow = Services.prompt.confirm(
           window,
-          "Taxonomy Note-Taker — 60-Second Quick Start",
-          "1. Manual Palette (Alt+1..9): Select any phrase in a Zotero Note to pop up the 9-color floating bar (Text · Highlight · Colored Underline).\n\n" +
-            "2. AI Semantic Zing (✨ Zing): Select any 60+ char paragraph when Taxonomy Triage is installed to code verbatim with 4 layered recipes.\n\n" +
-            "3. Visual Summary Cards (📊): Click 📊 on the floating bar to insert a compact SVG Summary Card or colored HTML summary boxes.\n\n" +
-            "4. Collector Easter Egg (Epoché!): Press Alt+Shift+E (or rapid-click ✨ 5×) to unlock 4 Atelier Collector Visual Book Themes.\n\n" +
-            "Create and open the interactive CC-BY 60-Second Live Playground Note right now?"
+          "Taxonomy Note-Taker — 60-Second Quick Start (v1.16.0)",
+          "Create and open the interactive CC-BY 60-Second Live Playground Note right now?"
         );
         if (launchNow) {
           api?.launchLivePlaygroundNote?.(window).then((res) => {
@@ -575,5 +699,58 @@ window.TaxonomyNotetakerPrefs = {
         }, 20);
       });
     }
+
+    // Visual Child-Note Template Studio controls (v1.16.0)
+    const presetSel = document.getElementById("tnt-summary-template-preset");
+    const synthCb = document.getElementById("tnt-summary-include-synthesis");
+    const resyncCb = document.getElementById("tnt-summary-surgical-resync");
+    const prevBox = document.getElementById("tnt-template-preview-box");
+    const updateTemplatePreview = () => {
+      if (!prevBox) return;
+      const pid = String((presetSel && presetSel.value) || Zotero.Prefs.get(this.PREF + "summary.templatePreset", true) || "preset_asstrole_suite");
+      const incSynth = synthCb ? Boolean(synthCb.checked) : Zotero.Prefs.get(this.PREF + "summary.includeSynthesisZone", true) !== false;
+      const doResync = resyncCb ? Boolean(resyncCb.checked) : Zotero.Prefs.get(this.PREF + "summary.surgicalResync", true) !== false;
+      const tpl = api?.TemplateCore?.getTemplateById ? api.TemplateCore.getTemplateById(null, pid) : null;
+      const name = (tpl && tpl.name) || pid;
+      prevBox.textContent =
+        `Active Preset: ${name} (${pid})\n` +
+        `Synthesis Prose Zone: ${incSynth ? "Enabled (## Synthesis & Notes preserved above sync block)" : "Disabled"}\n` +
+        `Surgical Re-Sync: ${doResync ? "Armed (<div data-tnt-sync-zone=\"1\"> only)" : "Create new note each time"}`;
+    };
+    if (presetSel && !presetSel._tntBound) {
+      presetSel._tntBound = true;
+      const curPreset = String(Zotero.Prefs.get(this.PREF + "summary.templatePreset", true) || "preset_asstrole_suite");
+      if (api?.TemplateCore?.BUILTIN_IMPORT_PRESETS && Array.isArray(api.TemplateCore.BUILTIN_IMPORT_PRESETS)) {
+        while (presetSel.firstChild) presetSel.removeChild(presetSel.firstChild);
+        for (const p of api.TemplateCore.BUILTIN_IMPORT_PRESETS) {
+          const opt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
+          opt.value = p.id;
+          opt.textContent = p.name || p.id;
+          presetSel.appendChild(opt);
+        }
+      }
+      presetSel.value = curPreset;
+      presetSel.addEventListener("change", () => {
+        Zotero.Prefs.set(this.PREF + "summary.templatePreset", presetSel.value, true);
+        updateTemplatePreview();
+      });
+    }
+    if (synthCb && !synthCb._tntBound) {
+      synthCb._tntBound = true;
+      synthCb.checked = Zotero.Prefs.get(this.PREF + "summary.includeSynthesisZone", true) !== false;
+      synthCb.addEventListener("change", () => {
+        Zotero.Prefs.set(this.PREF + "summary.includeSynthesisZone", Boolean(synthCb.checked), true);
+        updateTemplatePreview();
+      });
+    }
+    if (resyncCb && !resyncCb._tntBound) {
+      resyncCb._tntBound = true;
+      resyncCb.checked = Zotero.Prefs.get(this.PREF + "summary.surgicalResync", true) !== false;
+      resyncCb.addEventListener("change", () => {
+        Zotero.Prefs.set(this.PREF + "summary.surgicalResync", Boolean(resyncCb.checked), true);
+        updateTemplatePreview();
+      });
+    }
+    updateTemplatePreview();
   },
 };

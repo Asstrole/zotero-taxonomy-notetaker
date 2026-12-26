@@ -1,5 +1,49 @@
 # Changelog
 
+## [1.16.0] - 2026-12-25
+
+- **Precision-Instrument UIX, Unified Zotero `7–10` `:root` Light/Dark Headers, Sticky `Apps ▾` Docks & `110+`-Selector Capture Cart v2 (`2026-12-25` Public Beta):** Shipped `76×46` Amber-Gold `Nested Tag Tree` & `Taxonomy Note-Taker` Bento headers, tone-matched `L1 CODING` `Taxonomy Digest` stage pill (`0px` overflow), non-`:has()` `data-tnt-slot` Zotero 7 CSS compatibility, `openTagTreeWindow()` + `auto`-theme live Gecko `10.0.10` parity, and WCAG AA `digest.css` Light-Mode inks; standardized `76×46` dialog & `48×30` inline-`<svg>` Item-Pane Bento headers (`:root` selectors matching all `17/17` `<window>`/`<vbox>` `.xhtml` documents, title-adjacent workspace `Apps ▾` / `Apps ▴` sticky ON/OFF companion toggles with live Light-Mode theme refresh, narrow `~315px` zero-clipping layout, `@media (prefers-color-scheme: light)` WCAG AA parity, `[BETA]` badge, `2px` `:focus-visible` outlines, `@media (prefers-reduced-motion: reduce)`), Gecko compartment-safe ES6 `Proxy` `Zotero.AporiaCaptureCartStore`, and Capture Cart v2 (`110+`-selector live `.aa-zdoc-privacy-veil-active` veil, `⚠️ Unredacted` AA badge + batch `✨ Smart Black-out (N)`, `⊞ 2-Col` Grid, `▲/▼` reorder, `aporia-irb-shield-v1` upload blocking, and Markdown breakout neutralization).
+- **Wave 2 Zotero `7–10` Security, Lifecycle & XPCOM Hardening (`Battery 02`):** Escaped selected text in `formatSubcodeChipHtml` (`notetaker-core.js`), fixed `PreferencePanes.register` script/stylesheet loading, `bootstrap.js` partial-startup rollback, Zotero 7 `FilePicker` fallback, Linked-URL PDF `isFileAttachment()` guard, async `Zotero.Reader.open()` `{ annotationKey, pageIndex }` navigation, read-only group guards & deduplicated notices, `Zotero.Notes?._editorInstances` safety, duck-typed cross-realm `_aporiaEditorSubscribers`, `.aa-zws-nav-cluster` selector & Light-Mode `digest.css`, and synced shared Zotero Capture Cart 2.0 & overlay teardown (`Public Beta`).
+- **Pre-Launch Hardening, Enriched Tag Tree, Lowercase Color-Snap & Visual Studio Guides (`Battery 01`):** Normalized lowercase `#rrggbb` `annotationColor` writes in `applyExternalHighlightSnap`, upgraded `Nested Tag Tree Explorer` (`HIERARCHY & MATCH` + `ITEM TYPES` tracks, `📋 Copy Outline`, draggable split resizers, Light-Mode contrast), expanded 9-slot color + Markdown table/nested-blockquote 2-way sync, upgraded to the 5-tab `Taxonomy Note-Taker` & 4-tab `Digest` / `Nested Tag Tree` Dark/Light SVG Visual Studio Guides, and integrated Zotero Privacy Capture Cart 2.0 (`Public Beta`).
+- **Study Chronicle (`L0 → L5`) & Unified Sidebar UX**: Added end-to-end `Study Chronicle` running reporting, pinnable run memory, surgical sync-zone Overall & Single-Level (`Study L0.md`..`L5.md`) Markdown saves, read-only `Inspect` vs. `Make Active` rollback safety, `🟢/🟠/⚫` project status lights with Library Sentinel `auto/on/off` staleness watch, toggleable Cross-App Zotero ↔ Obsidian sync, default-ON per-vault Study Chronicle isolation in Vault Fleet Sync, bold Orb-violet `?` help icons, Stethoscope Suite Doctor icons, and narrow-sidebar wrapping headers.
+
+### Added
+- **Zotero Visual Template Studio & Live Preview in Preferences:** Shared `template-core.js` (`cmp -s` with Obsidian Zotero Desk) with live HTML preview and surgical `<div data-tnt-sync-zone="1">` re-sync controls.
+- **2-Way Obsidian → Zotero Color Paste (`convertObsidianMarkdownToZoteroHtml`):** Byte-identical (`cmp -s`) with Obsidian Taxonomy Note-Taker `v1.16.0` for lossless cross-app color pasting.
+- **Stability, Reflow Fix & Unified Branding:** Removed a stray REFI-QDA block inside `syncPaletteFromGroupStandard()`, fixed `extractReflowParagraphsForReader()` `maxPages`, wrapped `[APORIA ATELIER] [Orb]` nowrap headers across Digest, Tag Tree & Preferences, synced shared pure-JS cores, and added GitHub Actions CI.
+- **Dual-Shape Batch Recolor & Live Pipeline Cohesion Ribbon (`notetaker-core.js`, `pipeline-guide-core.js`, `pipeline-guide-zotero.js`):** Synced `{ text }`/`{ content }` support in `planBatchRecolor` and live 9-slot Pipeline Cohesion telemetry.
+
+
+## [1.15.0] - 2026-12-21
+
+- **Surgical Anti-Overwrite Child-Note Re-Sync & Template Presets (`template-core.js`):** Shares `template-core.js` (byte-identical `2-way cmp -s`) with Obsidian *Zotero Desk* and wraps generated annotation blocks in `<div data-tnt-sync-zone="1">` so re-syncing never overwrites researcher prose in `## Synthesis & Critique`.
+- **CIE76 Lab External Highlight Color-Snap Normalizer:** Preview-first perceptual Lab (`ΔE*ab`) mapper snaps arbitrary E-Ink (Boox/Supernote/reMarkable) and iPad PDF highlight hexes onto the nearest 9-slot Taxonomy color.
+- **Collection/Library Faceted `[AI]`/Manual Digest, 1-Click `Copy Cite` & Reader Reflow/TTS Drawer (`📖`):** Multi-item Digest with `All · Manual · [AI]` pills, hover context banner, `Z-Link` / Pandoc `[@key, p. X]` / LaTeX `\cite` quick-copy (`c` / `p` hotkeys), in-Reader Reflow & multi-sentence Read-Aloud drawer, and `28×28` top-right corner seals.
+
+## [1.14.0] - 2026-12-21
+
+- **Hierarchical `#subcode` Chip Picker (`addon/content/notetaker-core.js`, `addon/content/taxonomy-notetaker.js`):** Pair 9-slot macro highlights with up to 6-level `parent/child` or `parent::child` inductive sub-codes directly in the Zotero Note Editor, accepting both `data-tnt-subcode` and `data-subcode` attributes for seamless Qualitative Studio & Constellation interoperability.
+- **Dockable Collapsible Vertical Edge Rail & WCAG 2.1 AA/AAA Contrast Auditor:** Switch between Floating, Left Edge Rail, and Right Edge Rail palette modes, run Preview-First Note/Collection Batch Recolor, and audit Dark/Light contrast ratios with 1-click hue-preserving fixes.
+- **Zotero 10 Gecko Async Tag Snapshot Fix & Unified Bento Dialog Branding:** Awaited `Zotero.Items.getAll()` Promises in `collectLibraryTagSnapshot()` and `renameTagSubtree()` for Zotero 10 Gecko compatibility, and unified Emerald Bento SVG + Aporia Atelier dialog headers across `tag-tree-window.xhtml` and `digest.xhtml`.
+
+## [1.13.0] - 2026-12-21
+
+- **Nested Tag Tree Explorer (`addon/content/tag-tree-core.js`, `addon/content/tag-tree-window.*`):** Added collapsible `parent/child` and `parent::child` tag hierarchies (zero Zotero schema edits), OR/AND multi-branch filtering, preview-first subtree rename with collision guard, and 1-click **Explore in Constellation** handoff.
+- **Cross-PDF Annotation-to-Annotation Deep Linking (`addon/content/taxonomy-notetaker.js`):** Added plain-label PDF Reader context menu actions (`Copy Highlight Anchor`, `Link to Copied Highlight…`, `Jump to Linked Highlight`) writing structured `[Link: Relation → Label](zotero://open-pdf/...)` markers to both annotations plus bidirectional item `dc:relation` links.
+- **Pinned Comparison Image / Diagram Reference:** Added Note Editor context menu action inserting XSS-safe `<blockquote data-tnt-pinned-ref="1">` comparison blocks with optional inline thumbnail support (`<= 250 KB`).
+
+## [1.12.4] - 2026-12-21
+
+- **Aporia Atelier Suite Branding (`addon/content/taxonomy-notetaker.js`, `addon/content/preferences.xhtml`):** Unified the Aporia Atelier mark and suite labeling across the Interactive Digest Window and Preferences pane.
+
+## [1.12.3] - 2026-12-20
+
+- **Full Suite Health Companion Parity (`addon/content/taxonomy-notetaker.js`):** Added `Taxonomy Constellation`, `Citation Provenance Auditor`, and `Library Sentinel` entries to `getSuiteHealthStatus().companions` (preserving the `v1.12.2` Zotero 10 PDF Reader context menu fix unchanged).
+
+## [1.12.2] - 2026-12-20
+
+- **🐛 Fixed Zotero 10 PDF Reader Context Menu & Sidebar Crash (`addon/content/taxonomy-notetaker.js`):** Removed the unsupported string `icon:` property (`obsidianIconDataURI()`) from the `createAnnotationContextMenu` item inside `registerReaderMenu()`. In Zotero 10's React `<ContextMenu>`, passing a string URL as `icon` triggered `React.createElement("data:image/svg+xml,...")` → `InvalidCharacterError`, killing the highlight right-click menu and unmounting `#reader-ui` (causing the Reader left sidebar and toolbar to vanish). Replaced with a clean `"💎 Open in Obsidian (Note + PDF Region)"` label and left the Note Editor XUL `<menuitem>` icon untouched.
+
 ## 1.12.1 · 2026-12-20
 
 - **Unified `Zotero.ResearcherSuiteRegistry` contract (`addon/content/taxonomy-notetaker.js`):** Bootstraps canonical `registerPlugin` / `unregisterPlugin` / `getPlugin` / `listPlugins` methods alongside legacy `register` / `unregister` / `list` aliases, and calls `registerPlugin || register` / `unregisterPlugin || unregister` when attaching to an existing registry.
@@ -10,7 +54,7 @@
 - **Atomic ProseMirror HITL AI Zing (`applyProseMirrorZingMatches` + `handleAiSpanAction`):** Tracks applied Zing ranges on `editor._tntAiRanges` so `promote`, `reslot`, and `dismiss` run inside single atomic ProseMirror transactions when the editor is live (preserving `DOMParser` fallback otherwise).
 - **REFI-QDA `.qdc` Palette Import (`parseSharedTaxonomyInput`):** Recognizes `<Code name="..." color="#HEX">` XML codebooks alongside JSON, `tnt-palette-v1`, Methodology Packs, and Markdown tables.
 - **Bootstrap hardening (`addon/bootstrap.js`):** Invalidates startup cache, cache-busts `loadSubScript` with `?v=<version>`, and wraps `shutdown()` cleanup in `try / catch / finally`.
-- **Canonical naming & unit test suite:** Replaced remaining user-facing `"Taxonomy PDF Triage"` labels with **`Taxonomy Triage`** (keeping `zotero-taxonomy-triage@asstrole` and `tpt-*` prefs intact), exported pure helpers cleanly under `module.exports`, and added `test/notetaker.test.js`.
+- **Canonical naming & unit test suite:** Standardized remaining user-facing Layer 2 companion labels to canonical **`Taxonomy Triage`** (keeping `zotero-taxonomy-triage@asstrole` and `tpt-*` prefs intact), exported pure helpers cleanly under `module.exports`, and added `test/notetaker.test.js`.
 
 ## 1.11.2 · 2026-12-19
 
@@ -25,12 +69,12 @@
 - **👥 Shared Zotero Group Library Preflight & Pinned Lab Standard Sync (`addon/content/taxonomy-notetaker.js`):**
   - Added live `inspectLibraryWriteCaps` & `guardLibraryWrite` preflight across all 9 note/digest/codebook/playground write paths — cleanly blocking writes with a clear `"Read-Only Zotero Group"` notice instead of throwing errors in Read-Only Group Libraries.
   - Added `#group-methodology-pin` parser, `getGroupStandardStatus`, and 1-click **`syncPaletteFromGroupStandard`** syncing the team's canonical 9-color codebook locally and across the suite.
-  - Added a standalone items-pane **`📌 Lab Standard vX.Y available [Sync]`** banner (shown automatically when `Taxonomy PDF Triage` is not installed, initialized cleanly after `Zotero.uiReadyPromise` below `#zotero-toolbar-item-tree`, and detached cleanly on shutdown).
+  - Added a standalone items-pane **`📌 Lab Standard vX.Y available [Sync]`** banner (shown automatically when `Taxonomy Triage` is not installed, initialized cleanly after `Zotero.uiReadyPromise` below `#zotero-toolbar-item-tree`, and detached cleanly on shutdown).
 
 ## 1.10.0 · 2026-12-16
 
-- **Unified Researcher Suite Health Strip & Cross-Suite Palette Sync (`preferences.xhtml`):**
-  - Added a passive Zotero companion status strip (`Note-Taker · PDF Triage · Obsidian Bridge`) with shared BYOK / Local Ollama provider summary and 1-click **`🔄 Sync Palette Across Suite`** synchronizing all 9 semantic color slots with `Zotero Taxonomy PDF Triage`.
+- **Unified Aporia Atelier Health Strip & Cross-Suite Palette Sync (`preferences.xhtml`):**
+  - Added a passive Zotero companion status strip (`Note-Taker · PDF Triage · Obsidian Bridge`) with shared BYOK / Local Ollama provider summary and 1-click **`🔄 Sync Palette Across Suite`** synchronizing all 9 semantic color slots with `Zotero Taxonomy Triage`.
 - **In-App 60-Second Zero-Download Live Playground (`🧪`) & `? Quick Start`:**
   - Added **`🧪 Try 60-Second Live Playground`** in Settings, `? Quick Start`, and `Tools -> Taxonomy Note-Taker: 🧪 Launch 60-Second Live Playground Note`, creating and selecting a self-contained CC-BY 4.0 Zotero sample note (`#taxonomy-playground`) pre-loaded with 3 academic paragraphs for instant hands-on testing of `Alt+1..9`, `✨ Zing`, and `📊 Insert Taxonomy Card`.
 - **Atelier Collector Themes Easter Egg (*Epoché!*):**
@@ -43,7 +87,7 @@
 - **Universal True-Color Circular Dot Standard (Zero Flower / Mismatched Color Emojis):**
   - Replaced legacy emoji dots across default slots, Zotero ProseMirror HTML summaries, Markdown digests, Color Key tables, Codebooks, and SVG cards with **exact-hex circular dots** (`<span style="color: #HEX;">●</span>` in HTML/Markdown, vector `<circle>` dots in SVG/XUL menus) while preserving full backwards-compatible legacy import recognition and decorative-dot immunity in `extractTaxonomyDigest`.
 - **Interactive Taxonomy Digest Window (`digest.xhtml` — Full Parity with Obsidian):**
-  - Added a dedicated frosted-glass **Interactive Taxonomy Digest Window** accessible from Note & Library right-click menus (**📊 Extract Taxonomy Digest → Interactive Digest Window…**), featuring clickable true-color circular slot filter pills with live counts, live keyword search, **keyboard-only navigation** (`j`/`k`, `1..9`, `0`, `Enter`, `c`, `/`), click-to-jump directly into Zotero's ProseMirror editor or PDF Reader page, Copy Markdown, Create Summary Note, and 1-click **Offline Visual Board** handoff to Taxonomy PDF Triage.
+  - Added a dedicated frosted-glass **Interactive Taxonomy Digest Window** accessible from Note & Library right-click menus (**📊 Extract Taxonomy Digest → Interactive Digest Window…**), featuring clickable true-color circular slot filter pills with live counts, live keyword search, **keyboard-only navigation** (`j`/`k`, `1..9`, `0`, `Enter`, `c`, `/`), click-to-jump directly into Zotero's ProseMirror editor or PDF Reader page, Copy Markdown, Create Summary Note, and 1-click **Offline Visual Board** handoff to Taxonomy Triage.
 - **Multi-Profile Palette Presets (Portable via Codebook `.md`):**
   - Added 4 built-in named presets (**Full 9-Slot**, **Minimal 4-Slot**, **Qualitative Coding**, **Peer Review**) plus custom user-saved presets in Settings (`preferences.xhtml`), seamlessly portable via Codebook `.md` JSON across Zotero & Obsidian.
 - **Human-in-the-Loop AI Zing Promotion Controls & Sticky Format Painter (`Alt+Shift+R`):**
@@ -78,7 +122,7 @@
 
 ## 1.6.0 — 2026-12-15
 
-- **Frosted-Glass Below-Selection AI Semantic Highlighting ("Zing!") Strip + Live Style Sample Preview Card (Passive Bridge to `Taxonomy PDF Triage v1.8.0+`, Zero Hard Dependency):**
+- **Frosted-Glass Below-Selection AI Semantic Highlighting ("Zing!") Strip + Live Style Sample Preview Card (Passive Bridge to `Taxonomy Triage v1.8.0+`, Zero Hard Dependency):**
   - Selecting a sentence or paragraph (`≥ 60` chars, configurable) inside Zotero 7's Note Editor cleanly surfaces a frosted-glass **AI Zing Strip** *below* the selection with a high-contrast deep-cobalt **`✨ Zing`** button — leaving your above-selection manual palette completely uncluttered!
   - **Auto-Displayed Live Style Sample Preview Card:** Automatically displays a frosted-glass miniature sample sentence rendered in your live custom Zotero palette colors whenever the Zing strip opens or you cycle **Style** (`✨ Layered` / `🖍️ Highlight` / `🎨 Text` / `🖊️ Underline`), **Layered Mode** (`== Same-Color` / `⇄ Cross-Code`), or **Density** (`Sparse` / `Balanced` / `Thorough`), auto-fading after ~7s (pausing on hover over either bar or sample card) with an on-demand **`👁`** toggle button.
   - **100% Native Atomic ProseMirror Execution:** Walks ProseMirror text nodes iteratively (protecting code blocks, math, citations, links, and existing manual highlights) and applies all verified AI spans in **one single atomic ProseMirror transaction** — giving instant native **`Ctrl+Z`** undo, native Zotero Cloud & ZotFlow sync, plus an emerald Result Toast (`✅ N spans (1.2s)`) with 1-click **`↩ Undo`**, **`Try Sparse`**, and **`⇄ Cross-Code / == Same-Color`** refinement buttons!
@@ -88,7 +132,7 @@
 ## 1.5.0 — 2026-12-14
 
 - **Shareable Taxonomy Codebook Export (`.md` File, Clipboard & Zotero Note):** Added **`📄 Export Codebook (.md / Note)…`** in Settings offering three 1-click outputs: save a reloadable `.md` Codebook file to disk, copy the Markdown Codebook to clipboard, or save a standalone Zotero Note tagged `#taxonomy-codebook`. Every codebook includes a human-readable color legend table paired with a machine-readable `tnt-palette-v1` payload.
-- **Universal Shared Taxonomy Import (`.md` / Saved Zotero Note / Methodology Pack / Legend Table / JSON) with Confirmation Preview:** Upgraded **`📂 Import Shared Taxonomy (.md / Pack / JSON)…`** in Settings to load from a `.md`/`.json` file on disk, a saved Zotero Note (`#taxonomy-codebook`, `#methodology-pack`, or `#triage-report`), or pasted text (supporting Codebooks, Full Research Methodology Packs from `Taxonomy PDF Triage v1.6.0+`, plain Markdown legend tables, and raw JSON), showing a full slot-by-slot preview for confirmation before overwriting your active palette.
+- **Universal Shared Taxonomy Import (`.md` / Saved Zotero Note / Methodology Pack / Legend Table / JSON) with Confirmation Preview:** Upgraded **`📂 Import Shared Taxonomy (.md / Pack / JSON)…`** in Settings to load from a `.md`/`.json` file on disk, a saved Zotero Note (`#taxonomy-codebook`, `#methodology-pack`, or `#triage-report`), or pasted text (supporting Codebooks, Full Research Methodology Packs from `Taxonomy Triage v1.6.0+`, plain Markdown legend tables, and raw JSON), showing a full slot-by-slot preview for confirmation before overwriting your active palette.
 
 ## 1.4.0 — 2026-12-13
 

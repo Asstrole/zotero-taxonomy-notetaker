@@ -7,8 +7,17 @@
     #tnt-prefpane td { padding: 2px 8px 2px 0; vertical-align: middle; }
     #tnt-prefpane input[type="color"] { width: 42px; height: 24px; padding: 0; border: none; background: none; }
     #tnt-prefpane input.tnt-name { width: 9em; }
-    #tnt-prefpane input.tnt-label { width: 26em; }
+    #tnt-prefpane input.tnt-label { width: 20em; }
     #tnt-prefpane input.tnt-hex { width: 7em; font-family: monospace; }
+    #tnt-prefpane .tnt-wcag-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.8em; font-weight: 700; margin-inline-end: 3px; border: 1px solid transparent; white-space: nowrap; }
+    #tnt-prefpane .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    #tnt-prefpane .tnt-wcag-pill.is-warn { background: rgba(234, 179, 8, 0.16); border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+    #tnt-prefpane .tnt-wcag-pill.is-fail { background: rgba(220, 38, 38, 0.18); border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+    @media (prefers-color-scheme: light) {
+      #tnt-prefpane .tnt-wcag-pill.is-pass { color: #166534; }
+      #tnt-prefpane .tnt-wcag-pill.is-warn { color: #92400e; }
+      #tnt-prefpane .tnt-wcag-pill.is-fail { color: #991b1b; }
+    }
     #tnt-prefpane .tnt-muted { opacity: 0.7; }
     #tnt-prefpane .tnt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 4px; }
     #tnt-prefpane .tnt-hint { opacity: 0.75; font-size: 0.92em; margin-block: 2px 6px; }
@@ -25,18 +34,32 @@
     }
     #tnt-prefpane .tnt-suite-strip.is-shimmer { animation: tntPrefShimmer 1.5s ease-out; }
     #tnt-prefpane .tnt-brand-row { display: flex; align-items: center; gap: 10px; margin-block: 0 10px; }
-    #tnt-prefpane .tnt-brand-row h2 { margin: 0; font-size: 1.25em; }
-    #tnt-prefpane .tnt-logo-graphic { width: 61px; height: 37px; flex: 0 0 auto; display: block; }
+    #tnt-prefpane .tnt-brand-row h2 { margin: 0; font-size: 1.25em; min-width: 0; }
+    #tnt-prefpane .tnt-logo-graphic { width: 76px; height: 46px; flex: 0 0 auto; display: block; }
+    #tnt-prefpane .tnt-aa-mark { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto; flex: 0 0 auto; padding: 3px 9px 3px 6px; border-radius: 999px; border: 1px solid rgba(124, 58, 237, 0.38); background: rgba(124, 58, 237, 0.11); color: #a78bfa; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; line-height: 1; cursor: pointer; }
+    #tnt-prefpane .tnt-aa-mark:hover { background: rgba(124, 58, 237, 0.22); border-color: rgba(139, 92, 246, 0.72); }
+    #tnt-prefpane .tnt-aa-mark img { display: block; flex: 0 0 auto; }
+    #tnt-prefpane .tnt-aa-corner-seal { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 999px; border: 1px solid rgba(124, 58, 237, 0.44); background: rgba(124, 58, 237, 0.13); cursor: pointer; flex: 0 0 auto; line-height: 0; }
+    #tnt-prefpane .tnt-aa-corner-seal:hover { background: rgba(124, 58, 237, 0.24); border-color: rgba(167, 139, 250, 0.82); }
+    #tnt-prefpane .tnt-aa-corner-seal img { display: block; }
+    @media (prefers-color-scheme: light) { #tnt-prefpane .tnt-aa-mark { border-color: rgba(109, 40, 217, 0.32); background: rgba(124, 58, 237, 0.08); color: #5b21b6; } #tnt-prefpane .tnt-aa-corner-seal { border-color: rgba(109, 40, 217, 0.36); background: rgba(124, 58, 237, 0.09); } }
   </html:style>
 
   <html:div class="tnt-brand-row">
-    <html:img src="chrome://taxonomy-notetaker/content/icons/logo-bento.svg" width="61" height="37" alt="" class="tnt-logo-graphic"/>
+    <html:img src="chrome://taxonomy-notetaker/content/icons/logo-bento.svg" width="76" height="46" alt="" class="tnt-logo-graphic"/>
     <html:h2>Taxonomy Note-Taker</html:h2>
+    <html:button id="tnt-pref-aa-btn" type="button" class="tnt-aa-mark" title="Aporia Atelier · Click to open Command Center or Quick Start">
+      <html:img src="chrome://taxonomy-notetaker/content/icons/aporia-atelier.svg" width="15" height="15" alt=""/>
+      <html:span>Aporia Atelier</html:span>
+    </html:button>
+    <html:button id="tnt-pref-aa-seal" type="button" class="tnt-aa-corner-seal" title="Aporia Atelier · Click to open Command Center or Quick Start" onclick="var b=document.getElementById('tnt-pref-aa-btn');if(b)b.click();">
+      <html:img src="chrome://taxonomy-notetaker/content/icons/aporia-atelier.svg" width="22" height="22" alt=""/>
+    </html:button>
   </html:div>
 
   <html:div id="tnt-suite-strip" class="tnt-suite-strip">
     <html:div class="tnt-row" style="justify-content: space-between;">
-      <html:strong><html:span id="tnt-suite-sparkle" class="tnt-sparkle" title="Rapid-click 5× (or press Alt+Shift+E in any note) to unlock Atelier Collector Themes">✨</html:span> Researcher Suite Health &amp; 60-Second Onboarding</html:strong>
+      <html:strong><html:span id="tnt-suite-sparkle" class="tnt-sparkle" title="Rapid-click 5× (or press Alt+Shift+E in any note) to unlock Atelier Collector Themes">✨</html:span> Aporia Atelier Health &amp; 60-Second Onboarding</html:strong>
       <html:div id="tnt-suite-badges" class="tnt-row" style="margin: 0;"></html:div>
     </html:div>
     <html:div id="tnt-suite-byok" class="tnt-hint" style="margin-top: 4px;"></html:div>
@@ -97,7 +120,7 @@
     <html:div class="tnt-hint">Uncheck <html:strong>Show</html:strong> on any color to hide it from the floating bar and right-click menus for a compact truncated palette (existing passages remain recognized in Taxonomy Digest &amp; Batch Update). Select text in any note, then press a shortcut, pick <html:code>A</html:code> / <html:code>🖍</html:code> / <html:code>U</html:code> in the floating bar, or right-click → 🎨 / 🖍️ / 🖊️. <html:code>Alt+R</html:code> repeats your last color/highlight/underline; <html:code>Alt+M</html:code> cycles palette mode; <html:code>Alt+0</html:code> clears all three; <html:code>Alt+Shift+0</html:code> clears only the highlight.</html:div>
     <html:table>
       <html:thead>
-        <html:tr><html:th>Show</html:th><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th></html:tr>
+        <html:tr><html:th>Show</html:th><html:th>Text</html:th><html:th>Background</html:th><html:th>Color</html:th><html:th>Name</html:th><html:th>Meaning</html:th><html:th>WCAG (Dark · Light)</html:th></html:tr>
       </html:thead>
       <html:tbody>
         <html:tr>
@@ -107,6 +130,7 @@
           <html:td><html:input type="color" id="tnt-color-1" preference="extensions.taxonomy-notetaker.color.1.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.1.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.1.label"/></html:td>
+          <html:td id="tnt-wcag-1"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-2" aria-label="Show slot 2" preference="extensions.taxonomy-notetaker.color.2.enabled" native="true"/></html:td>
@@ -115,6 +139,7 @@
           <html:td><html:input type="color" id="tnt-color-2" preference="extensions.taxonomy-notetaker.color.2.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.2.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.2.label"/></html:td>
+          <html:td id="tnt-wcag-2"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-3" aria-label="Show slot 3" preference="extensions.taxonomy-notetaker.color.3.enabled" native="true"/></html:td>
@@ -123,6 +148,7 @@
           <html:td><html:input type="color" id="tnt-color-3" preference="extensions.taxonomy-notetaker.color.3.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.3.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.3.label"/></html:td>
+          <html:td id="tnt-wcag-3"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-4" aria-label="Show slot 4" preference="extensions.taxonomy-notetaker.color.4.enabled" native="true"/></html:td>
@@ -131,6 +157,7 @@
           <html:td><html:input type="color" id="tnt-color-4" preference="extensions.taxonomy-notetaker.color.4.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.4.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.4.label"/></html:td>
+          <html:td id="tnt-wcag-4"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-5" aria-label="Show slot 5" preference="extensions.taxonomy-notetaker.color.5.enabled" native="true"/></html:td>
@@ -139,6 +166,7 @@
           <html:td><html:input type="color" id="tnt-color-5" preference="extensions.taxonomy-notetaker.color.5.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.5.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.5.label"/></html:td>
+          <html:td id="tnt-wcag-5"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-6" aria-label="Show slot 6" preference="extensions.taxonomy-notetaker.color.6.enabled" native="true"/></html:td>
@@ -147,6 +175,7 @@
           <html:td><html:input type="color" id="tnt-color-6" preference="extensions.taxonomy-notetaker.color.6.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.6.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.6.label"/></html:td>
+          <html:td id="tnt-wcag-6"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-7" aria-label="Show slot 7" preference="extensions.taxonomy-notetaker.color.7.enabled" native="true"/></html:td>
@@ -155,6 +184,7 @@
           <html:td><html:input type="color" id="tnt-color-7" preference="extensions.taxonomy-notetaker.color.7.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.7.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.7.label"/></html:td>
+          <html:td id="tnt-wcag-7"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-8" aria-label="Show slot 8" preference="extensions.taxonomy-notetaker.color.8.enabled" native="true"/></html:td>
@@ -163,6 +193,7 @@
           <html:td><html:input type="color" id="tnt-color-8" preference="extensions.taxonomy-notetaker.color.8.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.8.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.8.label"/></html:td>
+          <html:td id="tnt-wcag-8"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-9" aria-label="Show slot 9" preference="extensions.taxonomy-notetaker.color.9.enabled" native="true"/></html:td>
@@ -171,6 +202,7 @@
           <html:td><html:input type="color" id="tnt-color-9" preference="extensions.taxonomy-notetaker.color.9.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.9.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.9.label"/></html:td>
+          <html:td id="tnt-wcag-9"></html:td>
         </html:tr>
         <html:tr>
           <html:td><checkbox id="tnt-show-soft" aria-label="Show soft gray" preference="extensions.taxonomy-notetaker.color.soft.enabled" native="true"/></html:td>
@@ -179,9 +211,15 @@
           <html:td><html:input type="color" id="tnt-color-soft" preference="extensions.taxonomy-notetaker.color.soft.hex"/></html:td>
           <html:td><html:input type="text" class="tnt-name" preference="extensions.taxonomy-notetaker.color.soft.name"/></html:td>
           <html:td><html:input type="text" class="tnt-label" preference="extensions.taxonomy-notetaker.color.soft.label"/></html:td>
+          <html:td id="tnt-wcag-soft"></html:td>
         </html:tr>
       </html:tbody>
     </html:table>
+    <html:div class="tnt-row">
+      <html:span id="tnt-wcag-summary" class="tnt-hint" style="margin: 0;"></html:span>
+      <button id="tnt-wcag-fix-dark" label="Auto-Fix Dark (AA)"/>
+      <button id="tnt-wcag-fix-light" label="Auto-Fix Light (AA)"/>
+    </html:div>
     <html:div class="tnt-row">
       <label value="Background opacity suffix (hex alpha):"/>
       <html:input type="text" class="tnt-hex" placeholder="80" preference="extensions.taxonomy-notetaker.background.alpha"/>
@@ -213,6 +251,18 @@
     <checkbox label="Include &quot;Aa&quot; Text Formatting menu (Bold, Headings, Lists, Math…) inside the floating bar" preference="extensions.taxonomy-notetaker.bar.showFormatMenu" native="true"/>
     <checkbox label="Include &quot;🧹&quot; Clear Color / Highlight / Underline button inside the floating bar" preference="extensions.taxonomy-notetaker.bar.showClearButton" native="true"/>
     <checkbox label="Include &quot;📊&quot; Insert Taxonomy Card button inside the floating bar (Compact Visual Image / Boxes / Color Key)" preference="extensions.taxonomy-notetaker.bar.showCardButton" native="true"/>
+    <checkbox label="Include &quot;#&quot; Hierarchical #subcode Chip button inside the floating bar &amp; edge rail" preference="extensions.taxonomy-notetaker.bar.showSubcodeButton" native="true"/>
+    <checkbox label="Sync inserted #subcode chips to Zotero note tags (powers nested Tag Tree)" preference="extensions.taxonomy-notetaker.subcode.syncToItemTags" native="true"/>
+    <html:div class="tnt-row">
+      <label value="Palette dock mode:"/>
+      <menulist preference="extensions.taxonomy-notetaker.bar.dockMode" native="true">
+        <menupopup>
+          <menuitem value="floating" label="Floating above selection"/>
+          <menuitem value="rail-left" label="Left Vertical Edge Rail"/>
+          <menuitem value="rail-right" label="Right Vertical Edge Rail"/>
+        </menupopup>
+      </menulist>
+    </html:div>
     <checkbox label="Include &quot;🔊&quot; Studio Audio Pronunciation in the floating bar &amp; note right-click menu" preference="extensions.taxonomy-notetaker.bar.showPronounce" native="true"/>
     <html:div class="tnt-row">
       <label value="Pronunciation accent:"/>
@@ -326,6 +376,7 @@
       <label value="Color action:"/>
       <html:select id="tnt-batch-action" class="tnt-select" style="min-width: 14em">
         <html:option value="none">No color change</html:option>
+        <html:option value="recolor_all_marks">Slot-Aware Recolor (Text + Highlight + Underline + #subcode)</html:option>
         <html:option value="replace">Replace specific text color → new color</html:option>
         <html:option value="strip_specific">Strip specific text color → default prose</html:option>
         <html:option value="strip_all_text">Strip ALL inline text colors → default prose</html:option>
@@ -351,5 +402,25 @@
       <button id="tnt-batch-apply" label="Apply Changes to Matching Notes"/>
     </html:div>
     <html:div id="tnt-batch-status" class="tnt-status" style="display: none;"></html:div>
+  </groupbox>
+
+  <groupbox id="tnt-template-studio-box">
+    <label><html:h2>Visual Child-Note Template Studio &amp; Surgical Sync Zones</html:h2></label>
+    <html:div class="tnt-row">
+      <label value="Summary Template Preset:"/>
+      <html:select id="tnt-summary-template-preset" class="tnt-select" style="min-width: 16em">
+        <html:option value="preset_asstrole_suite">Aporia Atelier Suite</html:option>
+        <html:option value="preset_clean_minimal">Clean Minimal Markdown</html:option>
+        <html:option value="preset_structured_reading">Structured Reading Notes</html:option>
+        <html:option value="preset_zotlit_familiar">ZotLit-Style Familiar</html:option>
+      </html:select>
+    </html:div>
+    <html:div class="tnt-row">
+      <html:label><html:input id="tnt-summary-include-synthesis" type="checkbox"/> Prepend dedicated <html:code>## Synthesis &amp; Notes</html:code> prose zone above synced annotations</html:label>
+    </html:div>
+    <html:div class="tnt-row">
+      <html:label><html:input id="tnt-summary-surgical-resync" type="checkbox"/> Surgical anti-overwrite re-sync (updates only <html:code>data-tnt-sync-zone="1"</html:code>)</html:label>
+    </html:div>
+    <html:div id="tnt-template-preview-box" class="tnt-status" style="display: block; margin-top: 8px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 11px;"></html:div>
   </groupbox>
 </vbox>

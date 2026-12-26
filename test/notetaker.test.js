@@ -192,4 +192,45 @@ describe("zotero-taxonomy-notetaker v1.12.0 pure helpers", () => {
     assert.ok(!md.includes("alert(1)"), "Strips script tags");
     assert.ok(md.includes("- Item one") && md.includes("- Item two"), "Preserves list items");
   });
+
+  it("never passes an icon property on append({...}) inside registerReaderMenu (Zotero 10 crash guard)", () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "taxonomy-notetaker.js"),
+      "utf8"
+    );
+    const start = src.indexOf("function registerReaderMenu()");
+    assert.ok(start !== -1, "registerReaderMenu function must exist");
+    const nextFn = src.indexOf("\n  function ", start + 1);
+    const block = src.slice(start, nextFn !== -1 ? nextFn : src.length);
+    const appendCalls = block.match(/append\s*\(\s*\{[\s\S]*?\}\s*\)/g) || [];
+    assert.ok(appendCalls.length > 0, "Expected at least one append({...}) call in registerReaderMenu");
+    for (const call of appendCalls) {
+      assert.ok(!/\bicon\s*:/.test(call), `Forbidden icon: property in registerReaderMenu append call:\n${call}`);
+    }
+  });
+
+  it("awaits Zotero.Items.getAll Promises in collectLibraryTagSnapshot and renameTagSubtree (Zotero 10 Gecko fix)", () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "taxonomy-notetaker.js"),
+      "utf8"
+    );
+    assert.ok(/async\s+function\s+collectLibraryTagSnapshot\s*\(/.test(src), "collectLibraryTagSnapshot must be async");
+    const getAllMatches = src.match(/[^\n]*Zotero\.Items(?:\?\.|\.)getAll\s*\([^\n]*/g) || [];
+    assert.ok(getAllMatches.length >= 2, "Expected Zotero.Items.getAll calls in tag tree helpers");
+    for (const line of getAllMatches) {
+      assert.ok(/\bawait\s+Zotero\.Items(?:\?\.|\.)getAll\s*\(/.test(line), `Un-awaited Zotero.Items.getAll Promise:\n${line}`);
+    }
+  });
+
+  it("lowercases annotationColor in applyExternalHighlightSnap (Zotero 7-10 validator guard)", () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "taxonomy-notetaker.js"),
+      "utf8"
+    );
+    const start = src.indexOf("async function applyExternalHighlightSnap(");
+    assert.ok(start !== -1, "applyExternalHighlightSnap must exist");
+    const end = src.indexOf("\n  async function ", start + 1);
+    const block = src.slice(start, end !== -1 ? end : start + 900);
+    assert.ok(/annotationColor\s*=\s*String\([^)]*\)\.toLowerCase\(\)/.test(block), "applyExternalHighlightSnap must lowercase annotationColor for Zotero item.js");
+  });
 });

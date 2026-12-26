@@ -8,10 +8,18 @@ window.TaxonomyNotetakerDigest = (function () {
   let io = null;
   let sourceMode = "note";
   let activeGroupId = "all";
+  let originFilter = "all"; // "all" | "manual" | "ai"
   let query = "";
   let focusedIdx = -1;
   let currentFiltered = [];
   let statusTimer = null;
+  let showGuide = false;
+
+  function isAiDigestItem(it) {
+    if (!it) return false;
+    if (it.isAi) return true;
+    return /^\[AI\]/i.test(String(it.comment || "").trim());
+  }
 
   function el(id) {
     return document.getElementById(id);
@@ -44,12 +52,16 @@ window.TaxonomyNotetakerDigest = (function () {
     const q = query.trim().toLowerCase();
     return activeItems().filter((it) => {
       if (activeGroupId !== "all" && it.groupId !== activeGroupId) return false;
+      if (originFilter === "ai" && !isAiDigestItem(it)) return false;
+      if (originFilter === "manual" && isAiDigestItem(it)) return false;
       if (
         q &&
         !String(it.text || "").toLowerCase().includes(q) &&
         !String(it.comment || "").toLowerCase().includes(q) &&
         !String(it.name || "").toLowerCase().includes(q) &&
-        !String(it.label || "").toLowerCase().includes(q)
+        !String(it.label || "").toLowerCase().includes(q) &&
+        !String(it.sourceAuthorYear || "").toLowerCase().includes(q) &&
+        !String(it.citekey || "").toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -75,6 +87,32 @@ window.TaxonomyNotetakerDigest = (function () {
     return counts;
   }
 
+  function renderOrigins() {
+    const wrap = el("tnt-dig-origins");
+    if (!wrap) return;
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    const all = activeItems();
+    const aiCount = all.filter((it) => isAiDigestItem(it)).length;
+    const manualCount = all.length - aiCount;
+    const mk = (id, label, tip) => {
+      const b = document.createElementNS(NS, "button");
+      b.type = "button";
+      b.className = "tnt-dig-pill" + (originFilter === id ? " is-active" : "");
+      b.textContent = label;
+      b.title = tip;
+      b.addEventListener("click", () => {
+        originFilter = id;
+        focusedIdx = -1;
+        renderOrigins();
+        renderList();
+      });
+      wrap.appendChild(b);
+    };
+    mk("all", `Origin: All (${all.length})`, "Show both manual and [AI] first-pass passages");
+    mk("manual", `Manual (${manualCount})`, "Show human-verified / manual passages only");
+    mk("ai", `[AI] (${aiCount})`, "Show [AI] first-pass triage highlights only");
+  }
+
   function renderSources() {
     const wrap = el("tnt-dig-sources");
     if (!wrap) return;
@@ -97,6 +135,7 @@ window.TaxonomyNotetakerDigest = (function () {
         activeGroupId = "all";
         focusedIdx = -1;
         renderSources();
+        renderOrigins();
         renderPills();
         renderList();
       });
@@ -175,14 +214,52 @@ window.TaxonomyNotetakerDigest = (function () {
     }
   }
 
-  function copySingleItem(it) {
-    if (!it || !io) return;
-    const linkPart = it.linkUrl ? ` ([p. ${it.pageDisplay || "PDF"}](${it.linkUrl}))` : "";
-    const quoteText = `"${it.text}"${linkPart}`;
-    if (typeof io.onCopyText === "function") {
-      io.onCopyText(quoteText);
-      showStatus("Copied quote + link to clipboard.");
+  function formatItemCite(it, fmt) {
+    if (!it) return "";
+    if (io && typeof io.onFormatCitation === "function") {
+      try {
+        return io.onFormatCitation(it, fmt);
+      } catch (_) {}
     }
+    const ck = String(it.citekey || "").replace(/^@/, "").trim();
+    const pg = it.pageDisplay ? String(it.pageDisplay).trim() : "";
+    if (fmt === "pandoc") {
+      return ck ? `[@${ck}${pg ? `, p. ${pg}` : ""}]` : `"${it.text}"${pg ? ` (p. ${pg})` : ""}`;
+    }
+    if (fmt === "latex") {
+      return ck ? `\\cite${pg ? `[p.~${pg}]` : ""}{${ck}}` : `"${it.text}"`;
+    }
+    const ay = it.sourceAuthorYear ? `${it.sourceAuthorYear}${pg ? `, p. ${pg}` : ""}` : (pg ? `p. ${pg}` : "PDF");
+    const linkPart = it.linkUrl ? ` ([${ay}](${it.linkUrl}))` : (ay ? ` (${ay})` : "");
+    return `"${it.text}"${linkPart}`;
+  }
+
+  function copySingleItem(it, fmt = "apa-zlink") {
+    if (!it || !io) return;
+    const out = formatItemCite(it, fmt);
+    if (typeof io.onCopyText === "function") {
+      io.onCopyText(out);
+      const lbl = fmt === "pandoc" ? "Pandoc [@key, p. X]" : fmt === "latex" ? "LaTeX \\cite" : "Quote + Z-Link";
+      showStatus(`Copied ${lbl} to clipboard.`);
+    }
+  }
+
+  function showHoverContextPreview(it) {
+    const prev = el("tnt-dig-preview");
+    if (!prev) return;
+    if (!it) {
+      prev.hidden = true;
+      prev.textContent = "";
+      return;
+    }
+    const headParts = [];
+    if (it.sourceAuthorYear) headParts.push(it.sourceAuthorYear);
+    if (it.citekey) headParts.push("@" + String(it.citekey).replace(/^@/, ""));
+    if (it.pageDisplay) headParts.push("Page " + it.pageDisplay);
+    if (isAiDigestItem(it)) headParts.push("[AI] First-Pass");
+    const snippet = it.pageContextText || it.text || "";
+    prev.hidden = false;
+    prev.textContent = (headParts.length ? headParts.join(" · ") + " — " : "") + String(snippet).slice(0, 260);
   }
 
   function renderList() {
@@ -236,9 +313,11 @@ window.TaxonomyNotetakerDigest = (function () {
           ? "Image"
           : "Text";
       const locLbl = it.pageDisplay ? `p. ${it.pageDisplay}` : sourceMode === "pdf" ? "PDF" : "Note";
+      const srcPrefix = it.sourceAuthorYear ? `${it.sourceAuthorYear} · ` : "";
+      const originTag = isAiDigestItem(it) ? " · [AI]" : "";
       const badge = document.createElementNS(NS, "span");
       badge.className = "tnt-dig-badge";
-      badge.textContent = `${modeLbl} · ${locLbl}`;
+      badge.textContent = `${srcPrefix}${modeLbl} · ${locLbl}${originTag}`;
       meta.appendChild(badge);
       row.appendChild(meta);
 
@@ -253,6 +332,29 @@ window.TaxonomyNotetakerDigest = (function () {
         cm.textContent = `Note: ${it.comment}`;
         row.appendChild(cm);
       }
+
+      const citeRow = document.createElementNS(NS, "div");
+      citeRow.className = "tnt-dig-cite-row";
+      for (const [fmtId, fmtLbl, fmtTip] of [
+        ["apa-zlink", "Z-Link", "Copy quote + clickable zotero://open-pdf/ link (Key: c)"],
+        ["pandoc", "[@key]", "Copy Pandoc citation [@citekey, p. X] (Key: p)"],
+        ["latex", "\\cite", "Copy LaTeX citation \\cite[p.~X]{citekey}"],
+      ]) {
+        const cb = document.createElementNS(NS, "button");
+        cb.type = "button";
+        cb.className = "tnt-dig-cite-pill";
+        cb.textContent = fmtLbl;
+        cb.title = fmtTip;
+        cb.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          copySingleItem(it, fmtId);
+        });
+        citeRow.appendChild(cb);
+      }
+      row.appendChild(citeRow);
+
+      row.addEventListener("mouseenter", () => showHoverContextPreview(it));
+      row.addEventListener("mouseleave", () => showHoverContextPreview(null));
 
       row.addEventListener("click", () => {
         focusedIdx = idx;
@@ -272,7 +374,114 @@ window.TaxonomyNotetakerDigest = (function () {
 
     const heading = el("tnt-dig-heading");
     if (heading) {
-      heading.textContent = io.title ? `📊 Taxonomy Digest — ${io.title}` : "📊 Interactive Taxonomy Digest";
+      heading.textContent = "Taxonomy Digest";
+      let stackEl = null;
+      if (window.AporiaPipelineGuideZotero) {
+        const pgz = window.AporiaPipelineGuideZotero;
+        if (typeof pgz.recordZoteroWorkspaceNav === "function") {
+          pgz.recordZoteroWorkspaceNav(document, "digest", () => {
+            try {
+              const z = window.opener && window.opener.Zotero ? window.opener.Zotero : null;
+              z?.TaxonomyNotetaker?.api?.openDigestForCollectionOrLibrary?.(null, { win: window.opener || window });
+            } catch (_) {}
+          });
+        }
+        if (typeof pgz.stackWorkspaceTitleAndStagePill === "function") {
+          stackEl = pgz.stackWorkspaceTitleAndStagePill(document, heading, "l1", {
+            tone: "notetaker",
+            selfTarget: "taxonomy-notetaker",
+            showWorkspaceRow: true,
+          });
+        } else if (heading.parentNode && !heading.parentNode.querySelector(".aa-stage-pill")) {
+          pgz.appendStagePill(document, heading.parentNode, "l1");
+        }
+      }
+      if (io.title) {
+        const subHost = stackEl || heading.parentNode;
+        if (subHost) {
+          let subEl = subHost.querySelector(".tnt-dig-scope-sub");
+          if (!subEl) {
+            subEl = document.createElementNS(NS, "div");
+            subEl.className = "tnt-dig-scope-sub aa-uhead-byline";
+            subHost.appendChild(subEl);
+          }
+          subEl.textContent = String(io.title);
+          subEl.title = String(io.title);
+        }
+      }
+    }
+
+    const openAporiaFromDigest = () => {
+      if (io && typeof io.onOpenAporia === "function") io.onOpenAporia(window);
+    };
+    el("tnt-dig-aa-btn")?.addEventListener("click", openAporiaFromDigest);
+    el("tnt-dig-aa-seal")?.addEventListener("click", openAporiaFromDigest);
+
+    const headRight = el("tnt-dig-head-right");
+    const aaBtn = el("tnt-dig-aa-btn") || el("tnt-dig-aa-seal");
+    const guideBox = el("tnt-dig-guide");
+    const renderGuidePanel = () => {
+      if (!guideBox) return;
+      guideBox.hidden = !showGuide;
+      while (guideBox.firstChild) guideBox.removeChild(guideBox.firstChild);
+      if (!showGuide) return;
+      const tips = [
+        ["1 · SLOT & ORIGIN FILTERS", "Keys 1–9, 0 & Manual/[AI]", "Press 1–9 to isolate any color slot (0 resets), or toggle Origin pills to separate human-verified passages from [AI] triage highlights."],
+        ["2 · KEYBOARD CITATIONS", "j/k Move · Enter Jump · c/p Cite", "Navigate rows with j/k, press Enter to open the exact PDF page or note in Zotero, c for APA Z-Link, or p for Pandoc [@citekey, p. X]."],
+        ["3 · SYNTHESIS & BOARDS", "Markdown, Notes & Visual Board", "Export your filtered slice to clipboard Markdown, a grouped Zotero Summary Note, or an offline SVG Visual Summary Board."],
+      ];
+      for (const [k, t, b] of tips) {
+        const card = document.createElementNS(NS, "div");
+        card.className = "tnt-dig-help-card";
+        const kicker = document.createElementNS(NS, "div");
+        kicker.className = "tnt-dig-help-kicker";
+        kicker.textContent = k;
+        const strong = document.createElementNS(NS, "strong");
+        strong.textContent = t;
+        const body = document.createElementNS(NS, "div");
+        body.className = "tnt-dig-help-body";
+        body.textContent = b;
+        card.appendChild(kicker);
+        card.appendChild(strong);
+        card.appendChild(body);
+        guideBox.appendChild(card);
+      }
+    };
+
+    if (headRight && window.AporiaPipelineGuideZotero) {
+      const pgz = window.AporiaPipelineGuideZotero;
+      const anchor = aaBtn && aaBtn.parentNode === headRight ? aaBtn : headRight.firstChild;
+      const docOpts = {
+        stageId: "l1",
+        sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+        sourcePluginName: "Taxonomy Note-Taker (Zotero)",
+        activeTab: "digest",
+      };
+      if (typeof pgz.createBetaBadge === "function" && !headRight.querySelector(".aa-beta-badge")) {
+        headRight.insertBefore(pgz.createBetaBadge(document, docOpts), anchor);
+      }
+      if (typeof pgz.createDoctorIconButton === "function" && !headRight.querySelector(".aa-doctor-icon-btn")) {
+        headRight.insertBefore(pgz.createDoctorIconButton(document, docOpts), anchor);
+      }
+      if (typeof pgz.createGuideIconButton === "function" && !headRight.querySelector(".aa-guide-icon-btn")) {
+        const guideBtn = pgz.createGuideIconButton(document, {
+          active: showGuide,
+          title: "Open Interactive Taxonomy Digest — 4-Tab Visual Guide",
+          onClick: () => {
+            if (typeof pgz.openStudioGuideDialog === "function") {
+              pgz.openStudioGuideDialog(document, "taxonomy-digest");
+              return;
+            }
+            showGuide = !showGuide;
+            guideBtn.classList.toggle("is-active", showGuide);
+            renderGuidePanel();
+          },
+        });
+        headRight.insertBefore(guideBtn, anchor);
+      }
+      if (typeof pgz.bindF4DoctorShortcut === "function") {
+        pgz.bindF4DoctorShortcut(document, docOpts);
+      }
     }
 
     const searchInp = el("tnt-dig-search");
@@ -358,7 +567,10 @@ window.TaxonomyNotetakerDigest = (function () {
         jumpToItem(currentFiltered[focusedIdx]);
       } else if (ev.key === "c" && focusedIdx >= 0 && currentFiltered[focusedIdx]) {
         ev.preventDefault();
-        copySingleItem(currentFiltered[focusedIdx]);
+        copySingleItem(currentFiltered[focusedIdx], "apa-zlink");
+      } else if (ev.key === "p" && focusedIdx >= 0 && currentFiltered[focusedIdx]) {
+        ev.preventDefault();
+        copySingleItem(currentFiltered[focusedIdx], "pandoc");
       } else if (ev.key === "/") {
         ev.preventDefault();
         searchInp?.focus();
@@ -384,6 +596,7 @@ window.TaxonomyNotetakerDigest = (function () {
     });
 
     renderSources();
+    renderOrigins();
     renderPills();
     renderList();
   }
@@ -393,6 +606,7 @@ window.TaxonomyNotetakerDigest = (function () {
     getState: () => ({
       sourceMode,
       activeGroupId,
+      originFilter,
       query,
       total: activeItems().length,
       filtered: currentFiltered.length,

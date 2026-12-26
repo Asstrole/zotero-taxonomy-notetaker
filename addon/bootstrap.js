@@ -7,6 +7,15 @@ function install(data, reason) {}
 async function startup({ id, version, rootURI }, reason) {
   await Zotero.initializationPromise;
 
+  if (
+    typeof ADDON_UPGRADE !== "undefined" &&
+    (reason === ADDON_UPGRADE || reason === ADDON_INSTALL || reason === ADDON_DOWNGRADE)
+  ) {
+    try {
+      Services.obs.notifyObservers(null, "startupcache-invalidate");
+    } catch (_) {}
+  }
+
   const aomStartup = Components.classes[
     "@mozilla.org/addons/addon-manager-startup;1"
   ].getService(Components.interfaces.amIAddonManagerStartup);
@@ -15,16 +24,93 @@ async function startup({ id, version, rootURI }, reason) {
     ["content", "taxonomy-notetaker", rootURI + "content/"],
   ]);
 
-  try {
-    Services.obs.notifyObservers(null, "startupcache-invalidate");
-  } catch (_) {}
+  const verQ = `?v=${encodeURIComponent(version || "1.16.0")}`;
+  const isUriLoadError = (err) => {
+    if (!err) return false;
+    const name = String(err.name || "");
+    if (
+      name === "SyntaxError" ||
+      name === "ReferenceError" ||
+      name === "TypeError" ||
+      name === "RangeError" ||
+      name === "URIError" ||
+      name === "EvalError"
+    ) {
+      return false;
+    }
+    const code = err.result;
+    if (code === 0x80520012 || code === 0x804b000a || code === 0x80520001) return true;
+    const msg = String(err.message || err || "");
+    return /NS_ERROR_FILE_NOT_FOUND|NS_ERROR_MALFORMED_URI|Error opening input stream|Unable to read|cannot open|file not found/i.test(
+      msg
+    );
+  };
+  const loadFresh = (relPath, target) => {
+    try {
+      Services.scriptloader.loadSubScript(`${rootURI}${relPath}${verQ}`, target);
+    } catch (err) {
+      if (!isUriLoadError(err)) throw err;
+      Services.scriptloader.loadSubScript(`${rootURI}${relPath}`, target);
+    }
+  };
 
-  const ctx = { rootURI, addonID: id, addonVersion: version };
-  Services.scriptloader.loadSubScript(
-    `${rootURI}content/taxonomy-notetaker.js?v=${encodeURIComponent(version || "1.12.0")}`,
-    ctx
-  );
-  await Zotero.TaxonomyNotetaker?.hooks?.onStartup();
+  try {
+    const tagCoreCtx = { module: { exports: {} } };
+    loadFresh("content/tag-tree-core.js", tagCoreCtx);
+
+    const ntCoreCtx = { module: { exports: {} } };
+    loadFresh("content/notetaker-core.js", ntCoreCtx);
+
+    const tplCoreCtx = { module: { exports: {} } };
+    try {
+      loadFresh("content/template-core.js", tplCoreCtx);
+    } catch (err) {
+      if (!isUriLoadError(err)) throw err;
+    }
+
+    const pgCoreCtx = { module: { exports: {} } };
+    try {
+      loadFresh("content/pipeline-guide-core.js", pgCoreCtx);
+    } catch (err) {
+      if (!isUriLoadError(err)) throw err;
+    }
+    const AporiaPipelineGuideCore = pgCoreCtx.AporiaPipelineGuideCore || pgCoreCtx.module.exports;
+
+    const pgZotCtx = { module: { exports: {} }, AporiaPipelineGuideCore };
+    try {
+      loadFresh("content/pipeline-guide-zotero.js", pgZotCtx);
+    } catch (err) {
+      if (!isUriLoadError(err)) throw err;
+    }
+    const AporiaPipelineGuideZotero = pgZotCtx.AporiaPipelineGuideZotero || pgZotCtx.module.exports;
+
+    const ctx = {
+      rootURI,
+      addonID: id,
+      addonVersion: version || "1.16.0",
+      TagTreeCore: tagCoreCtx.module.exports,
+      NotetakerCore: ntCoreCtx.module.exports,
+      TemplateCore: tplCoreCtx.module.exports,
+      AporiaPipelineGuideCore,
+      AporiaPipelineGuideZotero,
+    };
+    loadFresh("content/taxonomy-notetaker.js", ctx);
+    await Zotero.TaxonomyNotetaker?.hooks?.onStartup();
+  } catch (err) {
+    try {
+      await Zotero.TaxonomyNotetaker?.hooks?.onShutdown();
+    } catch (_) {}
+    try {
+      if (typeof Zotero !== "undefined") delete Zotero.TaxonomyNotetaker;
+    } catch (_) {}
+    if (chromeHandle) {
+      try {
+        chromeHandle.destruct();
+      } catch (_) {}
+      chromeHandle = null;
+    }
+    throw err;
+  }
 }
 
 async function onMainWindowLoad({ window }, reason) {
