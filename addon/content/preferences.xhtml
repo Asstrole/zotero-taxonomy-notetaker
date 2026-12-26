@@ -2,13 +2,15 @@
       xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
       xmlns:html="http://www.w3.org/1999/xhtml">
   <html:style>
-    #tnt-prefpane table { border-collapse: collapse; margin-block: 6px; }
-    #tnt-prefpane th { text-align: start; font-weight: 600; padding: 3px 8px 3px 0; }
-    #tnt-prefpane td { padding: 2px 8px 2px 0; vertical-align: middle; }
-    #tnt-prefpane input[type="color"] { width: 42px; height: 24px; padding: 0; border: none; background: none; }
-    #tnt-prefpane input.tnt-name { width: 9em; }
-    #tnt-prefpane input.tnt-label { width: 20em; }
-    #tnt-prefpane input.tnt-hex { width: 7em; font-family: monospace; }
+    #tnt-prefpane, #tnt-prefpane groupbox { max-width: 100%; min-width: 0; overflow-x: hidden; box-sizing: border-box; }
+    #tnt-prefpane table { border-collapse: collapse; margin-block: 6px; width: 100%; max-width: 100%; table-layout: fixed; }
+    #tnt-prefpane th { text-align: start; font-weight: 600; padding: 3px 6px 3px 0; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+    #tnt-prefpane td { padding: 2px 6px 2px 0; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+    #tnt-prefpane input[type="color"] { width: 38px; height: 24px; padding: 0; border: none; background: none; }
+    #tnt-prefpane input.tnt-name { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+    #tnt-prefpane input.tnt-label { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+    #tnt-prefpane input.tnt-hex { width: 7em; max-width: 100%; font-family: monospace; box-sizing: border-box; }
+    #tnt-prefpane input[type="text"], #tnt-prefpane select.tnt-select, #tnt-prefpane menulist { max-width: 100%; box-sizing: border-box; }
     #tnt-prefpane .tnt-wcag-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.8em; font-weight: 700; margin-inline-end: 3px; border: 1px solid transparent; white-space: nowrap; }
     #tnt-prefpane .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
     #tnt-prefpane .tnt-wcag-pill.is-warn { background: rgba(234, 179, 8, 0.16); border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
@@ -52,7 +54,7 @@
       <html:img src="chrome://taxonomy-notetaker/content/icons/aporia-atelier.svg" width="15" height="15" alt=""/>
       <html:span>Aporia Atelier</html:span>
     </html:button>
-    <html:button id="tnt-pref-aa-seal" type="button" class="tnt-aa-corner-seal" title="Aporia Atelier · Click to open Command Center or Quick Start" onclick="var b=document.getElementById('tnt-pref-aa-btn');if(b)b.click();">
+    <html:button id="tnt-pref-aa-seal" type="button" class="tnt-aa-corner-seal" title="Aporia Atelier · Click to open Command Center or Quick Start">
       <html:img src="chrome://taxonomy-notetaker/content/icons/aporia-atelier.svg" width="22" height="22" alt=""/>
     </html:button>
   </html:div>
@@ -100,7 +102,7 @@
     </html:div>
     <html:div class="tnt-row">
       <label value="Custom CSS font-family:"/>
-      <html:input id="tnt-font-custom" type="text" style="width: 24em" placeholder='e.g. "Roboto Slab", Georgia, serif' preference="extensions.taxonomy-notetaker.font.family"/>
+      <html:input id="tnt-font-custom" type="text" style="flex: 1 1 14em; min-width: 10em; max-width: 100%" placeholder='e.g. "Roboto Slab", Georgia, serif' preference="extensions.taxonomy-notetaker.font.family"/>
       <button id="tnt-clear-per-note-fonts" label="Clear per-note font overrides"/>
     </html:div>
     <checkbox label="Auto-load Google Fonts fallback when a curated webfont (e.g. Roboto Slab) is not installed locally" preference="extensions.taxonomy-notetaker.font.googleFontsFallback" native="true"/>
@@ -358,7 +360,7 @@
     </html:div>
     <html:div class="tnt-row">
       <label value="Note file template:"/>
-      <html:input type="text" style="width: 22em" placeholder="@{citekey}" preference="extensions.taxonomy-notetaker.reader.notePathTemplate"/>
+      <html:input type="text" style="flex: 1 1 14em; min-width: 10em; max-width: 100%" placeholder="@{citekey}" preference="extensions.taxonomy-notetaker.reader.notePathTemplate"/>
     </html:div>
     <html:div class="tnt-hint">Uses the Better BibTeX / Zotero citation key. Examples: <html:code>@{citekey}</html:code>, <html:code>Literature/@{citekey}</html:code>. Falls back to ZotFlow when no key exists.</html:div>
   </groupbox>

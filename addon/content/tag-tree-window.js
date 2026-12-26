@@ -400,7 +400,8 @@
     }
 
     const header = el(doc, "div", "tnt-tt-header");
-    const brand = el(doc, "div", "tnt-tt-brand");
+    const brand = el(doc, "div", "tnt-tt-brand aa-uhead is-workspace");
+    brand.setAttribute("data-aa-tone", "notetaker");
     const bentoHost = el(doc, "span", "tnt-tt-bento-logo");
     mountNotetakerLogoBento(doc, bentoHost, state.theme);
     brand.appendChild(bentoHost);
@@ -427,11 +428,16 @@
     );
     header.appendChild(brand);
 
-    const hRight = el(doc, "div", "tnt-tt-row");
+    const hRight = el(doc, "div", "tnt-tt-brand-right");
+    hRight.style.display = "inline-flex";
+    hRight.style.flexWrap = "nowrap";
+    hRight.style.alignItems = "center";
+    hRight.style.gap = "6px";
+    hRight.style.marginLeft = "auto";
+    hRight.style.flexShrink = "0";
     const refBtn = el(doc, "button", "tnt-tt-btn", "↻ Refresh");
     refBtn.setAttribute("title", "Reload tags and items from Zotero libraries");
     refBtn.addEventListener("click", refreshFromLibrary);
-    hRight.appendChild(refBtn);
 
     const themeBtn = el(doc, "button", "tnt-tt-btn", state.theme === "dark" ? "☀️ Light" : "🌙 Dark");
     themeBtn.setAttribute("title", "Toggle OLED Dark / Archival Light theme");
@@ -439,7 +445,6 @@
       state.theme = state.theme === "dark" ? "light" : "dark";
       render();
     });
-    hRight.appendChild(themeBtn);
 
     if (pgz && typeof pgz.createBetaBadge === "function") {
       hRight.appendChild(pgz.createBetaBadge(doc, {
@@ -447,6 +452,9 @@
         sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
         sourcePluginName: "Nested Tag Tree Explorer (Zotero)",
       }));
+    }
+    if (pgz && typeof pgz.createCaptureCartButton === "function") {
+      hRight.appendChild(pgz.createCaptureCartButton(doc));
     }
     if (pgz && pgz.createDoctorIconButton) {
       hRight.appendChild(pgz.createDoctorIconButton(doc, {
@@ -612,6 +620,8 @@
       openC({ scope: { kind: "items", items: rawItems, label: "Tag Subtree (" + rawItems.length + ")" }, parentWin: window });
     });
     hierItems.appendChild(constBtn);
+    hierItems.appendChild(refBtn);
+    hierItems.appendChild(themeBtn);
 
     hierTrack.appendChild(hierItems);
     hierTrack.appendChild(el(doc, "span", "aa-edge-track-kicker", "HIERARCHY & MATCH"));

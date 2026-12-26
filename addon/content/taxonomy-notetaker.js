@@ -1231,6 +1231,14 @@
 #${BAR_ID}.${NS}-rail-left { left: 4px; right: auto; }
 #${BAR_ID}.${NS}-rail-right { right: 4px; left: auto; }
 #${BAR_ID}.${NS}-rail-collapsed { width: 24px; padding: 4px 2px; }
+html body.${NS}-body-rail-left .editor .ProseMirror,
+html body.${NS}-body-rail-left .ProseMirror { padding-left: 50px; }
+html body.${NS}-body-rail-right .editor .ProseMirror,
+html body.${NS}-body-rail-right .ProseMirror { padding-right: 50px; }
+html body.${NS}-body-rail-left.${NS}-body-rail-collapsed .editor .ProseMirror,
+html body.${NS}-body-rail-left.${NS}-body-rail-collapsed .ProseMirror { padding-left: 34px; }
+html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .editor .ProseMirror,
+html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding-right: 34px; }
 #${BAR_ID}.${NS}-rail-left .${NS}-modes, #${BAR_ID}.${NS}-rail-right .${NS}-modes { flex-direction: column; border-radius: 10px; }
 #${BAR_ID}.${NS}-rail-left .${NS}-sep, #${BAR_ID}.${NS}-rail-right .${NS}-sep { width: 22px; height: 1px; margin: 2px 0; }
 #${BAR_ID} .${NS}-modes {
@@ -1842,7 +1850,13 @@
             const audit = auditPaletteContrast();
             const sum = audit?.summary || {};
             const rows = (audit?.slots || [])
-              .map((r) => `Slot ${r.num} (${r.name} ${r.hex}): Dark ${r.darkRatio || "?"}:1 · Light ${r.lightRatio || "?"}:1`)
+              .map((r) => {
+                const dR = r.darkText && r.darkText.ratio != null ? Number(r.darkText.ratio).toFixed(2) : (r.darkRatio || "?");
+                const lR = r.lightText && r.lightText.ratio != null ? Number(r.lightText.ratio).toFixed(2) : (r.lightRatio || "?");
+                const dG = r.darkText && r.darkText.grade ? ` (${r.darkText.grade})` : "";
+                const lG = r.lightText && r.lightText.grade ? ` (${r.lightText.grade})` : "";
+                return `Slot ${r.num} (${r.name} ${r.hex}): Dark ${dR}:1${dG} · Light ${lR}:1${lG}`;
+              })
               .join("\n");
             Services.prompt.alert(
               win,
@@ -2164,6 +2178,11 @@
       bar.classList.toggle(`${NS}-rail-left`, dockMode === "rail-left");
       bar.classList.toggle(`${NS}-rail-right`, dockMode === "rail-right");
       bar.classList.toggle(`${NS}-rail-collapsed`, railCollapsed);
+      if (doc.body) {
+        doc.body.classList.toggle(`${NS}-body-rail-left`, dockMode === "rail-left");
+        doc.body.classList.toggle(`${NS}-body-rail-right`, dockMode === "rail-right");
+        doc.body.classList.toggle(`${NS}-body-rail-collapsed`, railCollapsed);
+      }
       if (isDocked) {
         const colBtn = doc.createElement("button");
         colBtn.type = "button";
@@ -2273,13 +2292,15 @@
 
       // Organon Workflow Capture Cart button (1-click redacted screenshot capture inside Zotero Reader / Note Editor)
       const mainWinRef = Zotero.getMainWindow?.() || win;
+      const editorChromeWin = win?.browsingContext?.topChromeWindow || win?.top || mainWinRef;
       const pgzBar =
-        win?.AporiaPipelineGuideZotero ||
-        mainWinRef?.AporiaPipelineGuideZotero ||
         Zotero?.AporiaPipelineGuideZotero ||
+        editorChromeWin?.AporiaPipelineGuideZotero ||
+        mainWinRef?.AporiaPipelineGuideZotero ||
+        win?.AporiaPipelineGuideZotero ||
         null;
       if (pgzBar && typeof pgzBar.openZoteroCaptureCartDrawer === "function") {
-        const hostDoc = mainWinRef?.document || doc;
+        const hostDoc = editorChromeWin?.document || mainWinRef?.document || doc;
         if (typeof pgzBar.bindF4DoctorShortcut === "function") {
           pgzBar.bindF4DoctorShortcut(win, hostDoc, {
             cssUri: rootURI + "content/pipeline-guide-zotero.css",
@@ -2330,18 +2351,29 @@
 
     const applyDockPosition = () => {
       const dm = _notetakerCore?.normalizeDockMode ? _notetakerCore.normalizeDockMode(getPref("bar.dockMode")) : "floating";
-      if (dm === "floating") return false;
+      if (dm === "floating") {
+        if (doc.body) {
+          doc.body.classList.remove(`${NS}-body-rail-left`, `${NS}-body-rail-right`, `${NS}-body-rail-collapsed`);
+        }
+        return false;
+      }
       if (!rendered) {
         rendered = true;
         if (!render()) return false;
       }
+      const isCol = getPref("bar.railCollapsed") === true;
       bar.style.top = "";
       bar.style.left = "";
       bar.style.right = "";
       bar.classList.add(`${NS}-visible`);
       bar.classList.toggle(`${NS}-rail-left`, dm === "rail-left");
       bar.classList.toggle(`${NS}-rail-right`, dm === "rail-right");
-      bar.classList.toggle(`${NS}-rail-collapsed`, getPref("bar.railCollapsed") === true);
+      bar.classList.toggle(`${NS}-rail-collapsed`, isCol);
+      if (doc.body) {
+        doc.body.classList.toggle(`${NS}-body-rail-left`, dm === "rail-left");
+        doc.body.classList.toggle(`${NS}-body-rail-right`, dm === "rail-right");
+        doc.body.classList.toggle(`${NS}-body-rail-collapsed`, isCol);
+      }
       aaOrb.classList.remove(`${NS}-visible`);
       return true;
     };
@@ -3136,6 +3168,9 @@
           applyDockPosition();
         } else {
           bar.classList.remove(`${NS}-rail-left`, `${NS}-rail-right`, `${NS}-rail-collapsed`);
+          if (doc.body) {
+            doc.body.classList.remove(`${NS}-body-rail-left`, `${NS}-body-rail-right`, `${NS}-body-rail-collapsed`);
+          }
           hide();
         }
       },
@@ -5474,7 +5509,7 @@
       },
       onExportVisualBoard: async (filtered, srcMode) => {
         const bridge = getTriageBridge();
-        if (srcMode === "pdf" && pdfAttachments[0] && bridge?.buildOfflineVisualBoard) {
+        if (srcMode === "pdf" && pdfAttachments.length === 1 && pdfAttachments[0] && bridge?.buildOfflineVisualBoard) {
           const res = await bridge.buildOfflineVisualBoard(pdfAttachments[0], {
             attachPdf: true,
             attachSvg: true,
@@ -5497,15 +5532,50 @@
           return `Embedded Offline Visual Summary Card (${filtered.length} passages) into note.`;
         }
         const groups = groupDigestItems(filtered);
-        const rendered = renderVisualSummaryCardSVG({ title: title || "Taxonomy Summary", groups, theme: "dark" });
-        const baseItem = sourceItem || pdfAttachments[0] || null;
-        if (!guardLibraryWrite(baseItem?.libraryID || Zotero.Libraries.userLibraryID, { what: "visual summary notes" })) return "Read-Only Zotero Group: visual summary note not saved.";
+        const hostWin = Zotero.getMainWindow?.() || parentWin;
+        const zColorPref = Zotero.Prefs && typeof Zotero.Prefs.get === "function" ? Zotero.Prefs.get("colorScheme") : null;
+        const preferLight =
+          zColorPref === 1 || zColorPref === "1" || zColorPref === "light" ||
+          (zColorPref !== 2 && zColorPref !== "2" && zColorPref !== "dark" && hostWin?.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+        const rendered = renderVisualSummaryCardSVG({
+          title: title || "Taxonomy Summary",
+          groups,
+          theme: preferLight ? "light" : "dark",
+        });
+        const baseItem = sourceItem || (pdfAttachments.length === 1 ? pdfAttachments[0] : null);
+        const targetLibID = baseItem?.libraryID || pdfAttachments[0]?.libraryID || Zotero.Libraries.userLibraryID;
+        if (!guardLibraryWrite(targetLibID, { what: "visual summary notes" })) return "Read-Only Zotero Group: visual summary note not saved.";
         const note = new Zotero.Item("note");
-        note.libraryID = baseItem?.libraryID || Zotero.Libraries.userLibraryID;
+        note.libraryID = targetLibID;
         if (baseItem?.parentID) note.parentID = baseItem.parentID;
         else if (baseItem?.isRegularItem?.()) note.parentID = baseItem.id;
-        const b64 = parentWin.btoa(unescape(encodeURIComponent(rendered.svg)));
-        note.setNote(`<div data-schema-version="9"><h1>🎨 Visual Summary Board — ${escapeHTMLText(title || "Digest")}</h1><p><img src="data:image/svg+xml;base64,${b64}" width="${rendered.width}" height="${rendered.height}" alt="Visual Taxonomy Summary Card" /></p></div>`);
+        else if (baseItem?.getCollections) {
+          const colls = baseItem.getCollections();
+          if (colls && colls.length) note.setCollections(colls);
+        }
+        note.setNote(`<div data-schema-version="9"><h1>🎨 Visual Summary Board — ${escapeHTMLText(title || "Digest")}</h1><p>Rendering visual summary card…</p></div>`);
+        await note.saveTx();
+        const raster = await rasterizeSvgCardToPng(hostWin, rendered.svg, rendered.width, rendered.height, 2);
+        let attachmentKey = "";
+        if (raster.blob && typeof Zotero.Attachments?.importEmbeddedImage === "function") {
+          try {
+            const imgAtt = await Zotero.Attachments.importEmbeddedImage({
+              blob: raster.blob,
+              parentItemID: note.id,
+            });
+            if (imgAtt && imgAtt.key) attachmentKey = imgAtt.key;
+          } catch (e) {
+            logError(e);
+          }
+        }
+        const imgAttr = attachmentKey
+          ? `data-attachment-key="${escapeHTMLText(attachmentKey)}"`
+          : `src="${raster.dataUrl}"`;
+        note.setNote(
+          `<div data-schema-version="9"><h1>🎨 Visual Summary Board — ${escapeHTMLText(title || "Digest")}</h1>` +
+          `<p><img ${imgAttr} width="${rendered.width}" height="${rendered.height}" alt="Visual Taxonomy Summary Card" /></p>` +
+          `<p><em>${filtered.length} coded passage${filtered.length === 1 ? "" : "s"} aggregated across ${groups.length} active slot${groups.length === 1 ? "" : "s"}.</em></p></div>`
+        );
         await note.saveTx();
         return `Saved Visual Summary Board note (${filtered.length} passages).`;
       },
@@ -6354,24 +6424,86 @@
     return { svg: svg.join("\n"), width: W, height: totalH };
   }
 
+  async function rasterizeSvgCardToPng(hostWin, svgMarkup, width, height, scale = 2) {
+    const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+    const w = Math.max(64, Math.round(Number(width) || 680));
+    const h = Math.max(64, Math.round(Number(height) || 240));
+    const dpr = Math.max(1, Math.min(3, Number(scale) || 2));
+    try {
+      const doc = hostWin && hostWin.document;
+      const ImgCtor = (hostWin && hostWin.Image) || (typeof Image === "function" ? Image : null);
+      if (!doc || !ImgCtor) {
+        return { blob: hostWin?.Blob ? new hostWin.Blob([svgMarkup], { type: "image/svg+xml" }) : null, dataUrl: svgDataUrl, isPng: false };
+      }
+      const canvas = typeof doc.createElementNS === "function"
+        ? doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas")
+        : doc.createElement("canvas");
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext && canvas.getContext("2d");
+      if (!ctx) {
+        return { blob: hostWin?.Blob ? new hostWin.Blob([svgMarkup], { type: "image/svg+xml" }) : null, dataUrl: svgDataUrl, isPng: false };
+      }
+      const img = new ImgCtor();
+      await new Promise((resolve, reject) => {
+        const timer = hostWin && typeof hostWin.setTimeout === "function"
+          ? hostWin.setTimeout(() => reject(new Error("SVG rasterize timeout")), 2000)
+          : null;
+        img.onload = () => {
+          if (timer && hostWin.clearTimeout) hostWin.clearTimeout(timer);
+          resolve();
+        };
+        img.onerror = (err) => {
+          if (timer && hostWin.clearTimeout) hostWin.clearTimeout(timer);
+          reject(err || new Error("SVG image load error"));
+        };
+        img.src = svgDataUrl;
+      });
+      ctx.scale(dpr, dpr);
+      ctx.drawImage(img, 0, 0, w, h);
+      const pngDataUrl = canvas.toDataURL("image/png");
+      const pngBlob = await new Promise((resolve) => {
+        if (typeof canvas.toBlob === "function") {
+          canvas.toBlob((b) => resolve(b), "image/png");
+        } else {
+          resolve(null);
+        }
+      });
+      if (pngBlob) {
+        return { blob: pngBlob, dataUrl: pngDataUrl, isPng: true };
+      }
+    } catch (err) {
+      logError(err);
+    }
+    return {
+      blob: hostWin?.Blob ? new hostWin.Blob([svgMarkup], { type: "image/svg+xml" }) : null,
+      dataUrl: svgDataUrl,
+      isPng: false,
+    };
+  }
+
   async function insertSvgCardAsEmbeddedImage(editor, rendered, altText) {
     const win = editor?._iframeWindow;
     const hostWin = Zotero.getMainWindow() || win;
     const noteItem = editor?._item;
     if (!noteItem || !rendered?.svg) return false;
 
-    const svgBlob = new hostWin.Blob([rendered.svg], { type: "image/svg+xml" });
+    const raster = await rasterizeSvgCardToPng(hostWin, rendered.svg, rendered.width, rendered.height, 2);
     let attachmentKey = "";
-    if (typeof Zotero.Attachments?.importEmbeddedImage === "function") {
-      const imgAtt = await Zotero.Attachments.importEmbeddedImage({
-        blob: svgBlob,
-        parentItemID: noteItem.id,
-        saveOptions: editor.instanceID ? { notifierData: { noteEditorID: editor.instanceID } } : undefined,
-      });
-      if (imgAtt && imgAtt.key) attachmentKey = imgAtt.key;
+    if (raster.blob && typeof Zotero.Attachments?.importEmbeddedImage === "function") {
+      try {
+        const imgAtt = await Zotero.Attachments.importEmbeddedImage({
+          blob: raster.blob,
+          parentItemID: noteItem.id,
+          saveOptions: editor.instanceID ? { notifierData: { noteEditorID: editor.instanceID } } : undefined,
+        });
+        if (imgAtt && imgAtt.key) attachmentKey = imgAtt.key;
+      } catch (err) {
+        logError(err);
+      }
     }
 
-    const previewSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(rendered.svg)}`;
+    const previewSrc = raster.dataUrl;
     const core = getCore(editor);
     const view = core?.view;
     if (view && win && !isDead(win)) {
@@ -7587,7 +7719,10 @@
         for (const it of all) {
           if (!it || it.deleted) continue;
           if (typeof it.isRegularItem === "function" && !it.isRegularItem()) continue;
-          const rawTags = typeof it.getTags === "function" ? it.getTags() : [];
+          if (typeof it.isDataLoaded === "function" && !it.isDataLoaded("tags") && typeof it.loadDataType === "function") {
+            try { await it.loadDataType("tags"); } catch (_) {}
+          }
+          const rawTags = typeof it.getTags === "function" && (typeof it.isDataLoaded !== "function" || it.isDataLoaded("tags")) ? it.getTags() : [];
           const tags = (rawTags || []).map((t) => String(typeof t === "string" ? t : (t && t.tag) || "").trim()).filter(Boolean);
           if (!tags.length) continue;
           for (const t of tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
@@ -7652,6 +7787,10 @@
         for (const it of all) {
           if (!it || it.deleted || typeof it.getTags !== "function") continue;
           if (!isLibraryEditable(it.libraryID || libID)) continue;
+          if (typeof it.isDataLoaded === "function" && !it.isDataLoaded("tags") && typeof it.loadDataType === "function") {
+            try { await it.loadDataType("tags"); } catch (_) {}
+          }
+          if (typeof it.isDataLoaded === "function" && !it.isDataLoaded("tags")) continue;
           const tags = (it.getTags() || []).map((t) => String(typeof t === "string" ? t : (t && t.tag) || "").trim()).filter(Boolean);
           let touched = false;
           for (const oldTag of tags) {

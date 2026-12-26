@@ -75,8 +75,11 @@ window, body {
   overflow: hidden;
 }
 
-.tnt-dig-scope-sub {
+.tnt-dig-scope-sub,
+.tnt-dig-sub {
   font-size: 11px;
+  line-height: 1.35;
+  padding-bottom: 1px;
   color: var(--tnt-muted);
   white-space: nowrap;
   overflow: hidden;

@@ -1453,9 +1453,10 @@
       return "<p></p>";
     }
     if (presetId === "reading_memo") {
+      const escapedMemoCite = escapeChildNoteHtml(citationStr).replace(/\*([^*<\r\n]+)\*/g, "<em>$1</em>");
       return [
         "<h1>Reading Memo — " + escapeChildNoteHtml(authorYear) + "</h1>",
-        "<blockquote><p>" + escapeChildNoteHtml(citationStr) + "</p></blockquote>",
+        "<blockquote><p>" + escapedMemoCite + "</p></blockquote>",
         "<h2>Core Argument &amp; Claim</h2>",
         "<p></p>",
         "<h2>Methodology &amp; Evidence</h2>",
@@ -1498,7 +1499,11 @@
         if (!b.enabled) continue;
         if (b.type === "header") {
           htmlParts.push("<h1>" + escapeChildNoteHtml(authorYear + " — " + cleanTitle) + "</h1>");
-          htmlParts.push("<blockquote><p>" + escapeChildNoteHtml(formatCitation(d, b.citationStyle || "apa7")) + "</p></blockquote>");
+          const escapedCite = escapeChildNoteHtml(formatCitation(d, b.citationStyle || "apa7")).replace(
+            /\*([^*<\r\n]+)\*/g,
+            "<em>$1</em>"
+          );
+          htmlParts.push("<blockquote><p>" + escapedCite + "</p></blockquote>");
         } else if (b.type === "abstract") {
           const abs = core.cleanAnnotationText(d.abstractNote || "");
           if (abs) {
