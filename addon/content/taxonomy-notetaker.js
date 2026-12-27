@@ -5533,10 +5533,10 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         }
         const groups = groupDigestItems(filtered);
         const hostWin = Zotero.getMainWindow?.() || parentWin;
-        const zColorPref = Zotero.Prefs && typeof Zotero.Prefs.get === "function" ? Zotero.Prefs.get("colorScheme") : null;
-        const preferLight =
-          zColorPref === 1 || zColorPref === "1" || zColorPref === "light" ||
-          (zColorPref !== 2 && zColorPref !== "2" && zColorPref !== "dark" && hostWin?.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+        const pgZot = (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) || Zotero.AporiaPipelineGuideZotero || null;
+        const preferLight = pgZot && typeof pgZot.detectTheme === "function" && hostWin?.document
+          ? pgZot.detectTheme(hostWin.document) === "light"
+          : Boolean(hostWin?.matchMedia?.("(prefers-color-scheme: light)")?.matches);
         const rendered = renderVisualSummaryCardSVG({
           title: title || "Taxonomy Summary",
           groups,
