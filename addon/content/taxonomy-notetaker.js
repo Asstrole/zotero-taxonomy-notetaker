@@ -9277,6 +9277,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         observePrefs();
         registerReaderMenu();
         registerWithZoteroSuiteRegistry();
+        try { ((typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) || Zotero.AporiaPipelineGuideZotero)?.registerAporiaLocalBridgeOwner?.(Zotero, { ownerId: addonID || "zotero-taxonomy-notetaker@asstrole", addonVersion }); } catch (_) {}
         await registerPrefPane();
         for (const win of Zotero.getMainWindows()) {
           addToolsMenuItem(win);
@@ -9307,6 +9308,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       },
       async onShutdown() {
         alive = false;
+        try { ((typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) || Zotero.AporiaPipelineGuideZotero)?.unregisterAporiaLocalBridgeOwner?.(Zotero, addonID || "zotero-taxonomy-notetaker@asstrole"); } catch (_) {}
         try {
           const reg = Zotero.ResearcherSuiteRegistry;
           const unregisterFn = reg && (reg.unregisterPlugin || reg.unregister);

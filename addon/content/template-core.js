@@ -967,7 +967,17 @@
       result[field] = available[field];
     }
     if (!isStandaloneEink) {
-      if (!Object.prototype.hasOwnProperty.call(result, "zotero-key")) result["zotero-key"] = itemKey;
+      const g = typeof globalThis !== "undefined" ? globalThis : null;
+      const customZotKey =
+        (g && g.AporiaPipelineGuideCore && g.AporiaPipelineGuideCore.resolveFrontmatterKey && g.AporiaPipelineGuideCore.resolveFrontmatterKey("zoteroKey")) ||
+        (g && g.__aporiaFrontmatterPropertyMap && g.__aporiaFrontmatterPropertyMap.keys && g.__aporiaFrontmatterPropertyMap.keys.zoteroKey) ||
+        "zotero-key";
+      if (customZotKey && customZotKey !== "zotero-key") {
+        delete result["zotero-key"];
+        result[customZotKey] = itemKey;
+      } else if (!Object.prototype.hasOwnProperty.call(result, "zotero-key")) {
+        result["zotero-key"] = itemKey;
+      }
       if (scope.type === "group") result["zotero-group-id"] = scope.id;
     } else {
       result["eink_source_pdf"] = String(c.vaultPdfPath || "");

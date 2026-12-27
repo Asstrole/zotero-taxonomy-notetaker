@@ -1,6 +1,6 @@
-# Testing & Software Status — Taxonomy Note-Taker for Zotero 7–10
+# Testing & Software Status — Taxonomy Note-Taker for Zotero 7–11
 
-This document describes what is tested automatically in **Taxonomy Note-Taker for Zotero 7–10** (`v1.16.0`), how to run those checks locally, how deterministic logic is separated from optional AI integrations, and why the suite currently carries a **Public Beta** label.
+This document describes what is tested automatically in **Taxonomy Note-Taker for Zotero 7–11** (`v1.16.0`), how to run those checks locally, how deterministic logic is separated from optional AI integrations, and why the suite currently carries a **Public Beta** label.
 
 ## Deterministic Core vs. Optional AI Boundary
 
@@ -42,7 +42,7 @@ In addition to each repository's standalone CI workflow, tagged releases across 
 
 ## 3. Why This Release Is Labeled Public Beta (Known Scope Limits)
 
-Passing automated unit and integration suites confirms that defined contracts behave as specified on controlled fixtures; it does **not** replace diverse real-world usage. **Taxonomy Note-Taker for Zotero 7–10** is labeled **Public Beta** because automated tests cannot exhaustively cover:
+Passing automated unit and integration suites confirms that defined contracts behave as specified on controlled fixtures; it does **not** replace diverse real-world usage. **Taxonomy Note-Taker for Zotero 7–11** is labeled **Public Beta** because automated tests cannot exhaustively cover:
 
 - **Third-Party Ecosystem Combinations:** Interactions with every Obsidian community theme, custom CSS snippet, or third-party Zotero `7–10` add-on combination in the wild.
 - **Unusual Document Encodings:** Publisher-specific PDF text-layer quirks, complex multi-column margin headers/footers, non-standard Word/LibreOffice field nesting, or degraded OCR scans.
