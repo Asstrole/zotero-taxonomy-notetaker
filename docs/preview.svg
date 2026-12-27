@@ -5,7 +5,7 @@
   <line x1="0" y1="40" x2="760" y2="40" stroke="#383c48" stroke-width="1"/>
 
   <!-- Left toolbar title -->
-  <text x="20" y="25" font-size="13" font-weight="600" fill="#9da3a8">Zotero 7–10 note editor</text>
+  <text x="20" y="25" font-size="13" font-weight="600" fill="#9da3a8">Zotero 7–11 note editor</text>
 
   <!-- Right toolbar: compact F font button + Obsidian gem icon + more -->
   <g transform="translate(646, 7)">

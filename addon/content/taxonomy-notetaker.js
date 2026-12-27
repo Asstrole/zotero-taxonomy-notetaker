@@ -9051,7 +9051,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         skippedReadOnly++;
         continue;
       }
-      // Zotero 7-10 item.js strictly validates annotationColor against /#[a-f0-9]{6}/ (lowercase only)
+      // Zotero 7-11 item.js strictly validates annotationColor against /#[a-f0-9]{6}/ (lowercase only)
       t.ann.annotationColor = String(t.targetHex || "#ffd400").toLowerCase();
       await t.ann.saveTx();
       updated++;

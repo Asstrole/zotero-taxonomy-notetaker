@@ -11,7 +11,7 @@
 <img src="docs/layer-badge.svg" height="26" alt="L1 · CODING">
 
 <p><strong>Layer 1 · Semantic Coding Suite Plugin for Aporia Atelier</strong><br>
-<sub>Zotero 7–10 · <code>v1.16.0</code> · Local-First · Verbatim-Grounded · Companion: <a href="https://github.com/Asstrole/obsidian-taxonomy-notetaker">Obsidian Edition</a></sub></p>
+<sub>Zotero 7–11 · <code>v1.16.0</code> · Local-First · Verbatim-Grounded · Companion: <a href="https://github.com/Asstrole/obsidian-taxonomy-notetaker">Obsidian Edition</a></sub></p>
 
 <p><sub><a href="https://github.com/Asstrole/obsidian-taxonomy-zotero-sync">L0 · Zotero Desk</a> · <a href="https://github.com/Asstrole/zotero-library-sentinel">L0 · Sentinel</a> · <strong>L1 · Note-Taker</strong> · <a href="https://github.com/Asstrole/obsidian-qualitative-studio">L1.5 · Qualitative</a> · <a href="https://github.com/Asstrole/zotero-taxonomy-triage">L2 · Triage</a> · <a href="https://github.com/Asstrole/zotero-taxonomy-constellation">L3 · Constellation</a> · <a href="https://github.com/Asstrole/obsidian-evidence-loom">L3.5 · Loom</a> · <a href="https://github.com/Asstrole/zotero-citation-provenance">L4 · Provenance</a> · <a href="https://github.com/Asstrole/zotero-atelier-organon">L5 · Organon</a> · <a href="https://github.com/Asstrole/obsidian-vault-fleet-sync">Fleet Sync</a> · <a href="https://github.com/Asstrole/aporia-atelier-mcp">MCP</a></sub></p>
 
@@ -32,21 +32,21 @@
 </table>
 <!-- AA_BETA_CALLOUTS_END -->
 
-Keyboard-first **semantic text colors, background highlights, and colored underlines** for the Zotero 7–10 note editor, a **customizable truncated floating palette** (show or hide any individual color swatch `1..9` + Soft Gray, any mode button `[A]` / `[🖍]` / `[U]`, or any tool `Aa` / `🧹` / `📊` / `🔊`), an **in-app 60-Second Zero-Download Live Playground (`🧪`)**, a **Unified Aporia Atelier Suite Health Strip**, **customizable default and per-note fonts** (`F` toolbar picker + live library-wide typography), an embedded **`Aa` text-formatting dropdown** and **studio audio pronunciation (`🔊`)**, a **preview-first Batch Update Library Notes tool**, a **softer default prose color**, and **one-click Obsidian bridge buttons** (natively paired with **[Zotero Desk](https://github.com/Asstrole/obsidian-taxonomy-zotero-sync)**) for notes and PDF annotations.
+Keyboard-first **semantic text colors, background highlights, and colored underlines** for the Zotero 7–11 note editor, a **customizable truncated floating palette** (show or hide any individual color swatch `1..9` + Soft Gray, any mode button `[A]` / `[🖍]` / `[U]`, or any tool `Aa` / `🧹` / `📊` / `🔊`), an **in-app 60-Second Zero-Download Live Playground (`🧪`)**, a **Unified Aporia Atelier Suite Health Strip**, **customizable default and per-note fonts** (`F` toolbar picker + live library-wide typography), an embedded **`Aa` text-formatting dropdown** and **studio audio pronunciation (`🔊`)**, a **preview-first Batch Update Library Notes tool**, a **softer default prose color**, and **one-click Obsidian bridge buttons** (natively paired with **[Zotero Desk](https://github.com/Asstrole/obsidian-taxonomy-zotero-sync)**) for notes and PDF annotations.
 
 It started as a feature request for [Better Notes](https://github.com/windingwind/zotero-better-notes/discussions/1195): coloring a phrase in Zotero normally takes *select → move to the `A` toolbar icon → open the palette → pick one of a few swatches*. With this plugin it is **one keystroke or one click**, using a palette you define.
 
 > **Aporia Atelier Suite (Modular Local-First Architecture):**
-> - **L0 · [Zotero Desk](https://github.com/Asstrole/obsidian-taxonomy-zotero-sync) (`v1.18.0`) & [Library Sentinel](https://github.com/Asstrole/zotero-library-sentinel) (`v1.3.0`):** Zero-dependency Zotero 7–10 Local API sync, exact-coordinate in-tab PDF reader, APA 7 hygiene linter & In-Reader Citation Chaser.
+> - **L0 · [Zotero Desk](https://github.com/Asstrole/obsidian-taxonomy-zotero-sync) (`v1.18.0`) & [Library Sentinel](https://github.com/Asstrole/zotero-library-sentinel) (`v1.3.0`):** Zero-dependency Zotero 7–11 Local API sync, exact-coordinate in-tab PDF reader, APA 7 hygiene linter & In-Reader Citation Chaser.
 > - **L1 · [Taxonomy Note-Taker for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-notetaker) (`v1.16.0`):** Identical 3-mode floating palette, `#subcode` chips, colored underlines, `Aa` formatting, `🔊` pronunciation, `Alt+1..9` shortcuts, Batch Recolor, WCAG 4-Tab Auditor & `[!tnt-1..9]` visual summary boxes.
 > - **L1.5 · [Qualitative Studio](https://github.com/Asstrole/obsidian-qualitative-studio) (`v1.3.0`):** Plain-Markdown CAQDAS workbench with playable 24s waveform demo, draggable Bento co-occurrence/saturation analytics, IRB Shield, and lossless REFI-QDA `.qdpx`.
 > - **L2 · [Taxonomy Triage for Zotero](https://github.com/Asstrole/zotero-taxonomy-triage) (`v1.32.0`) & [for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-triage) (`v1.33.0`):** Native Zotero `Aporia Atelier` item-tree column, verbatim-grounded AI multi-modality triage, FSRS `.apkg` decks, 5 Discipline Packs, and Visual Books.
-> - **L3 · [Taxonomy Constellation for Zotero 7–10](https://github.com/Asstrole/zotero-taxonomy-constellation) (`v1.6.0`) & [for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-constellation) (`v1.12.0`):** 100% offline cross-corpus Louvain clusters, Swanson A-B-C bridges, 7-Metric Reviewer #2, Dialectical Pairs, Nested Tag Tree, and 5-Zone Panoramic Murals.
+> - **L3 · [Taxonomy Constellation for Zotero 7–11](https://github.com/Asstrole/zotero-taxonomy-constellation) (`v1.6.0`) & [for Obsidian](https://github.com/Asstrole/obsidian-taxonomy-constellation) (`v1.12.0`):** 100% offline cross-corpus Louvain clusters, Swanson A-B-C bridges, 7-Metric Reviewer #2, Dialectical Pairs, Nested Tag Tree, and 5-Zone Panoramic Murals.
 > - **L3.5–L5 · [Evidence Loom](https://github.com/Asstrole/obsidian-evidence-loom) (`v1.4.0`), [Citation Provenance Auditor](https://github.com/Asstrole/zotero-citation-provenance) (`v1.1.0`), [Atelier Organon](https://github.com/Asstrole/zotero-atelier-organon) (`v1.1.0`), [Vault Fleet Sync](https://github.com/Asstrole/obsidian-vault-fleet-sync) (`v2.0.0`), & [Aporia Atelier MCP](https://github.com/Asstrole/aporia-atelier-mcp) (`v1.2.0`):** `.docx`/`.tex`/`.qmd`/`.typ` compilation & `.docx`/`.odt` quote provenance, Zotero AI workbench & Blueprint Studio, and 33-tool · 6-resource local MCP server.
 
 ![Floating swatch bar preview](docs/preview.svg)
 
-![Zotero 7–10 Power-Ups: Nested Tag Tree Explorer, Cross-PDF Deep Links, Edge Rail & WCAG Auditor](docs/notetaker-sprint4-powerups.svg)
+![Zotero 7–11 Power-Ups: Nested Tag Tree Explorer, Cross-PDF Deep Links, Edge Rail & WCAG Auditor](docs/notetaker-sprint4-powerups.svg)
 
 ![Aporia Atelier Architecture & Unified Suite Health Strip](docs/suite-architecture-onboarding.svg)
 
@@ -70,7 +70,7 @@ Click **`🧪 Try 60-Second Live Playground`** inside **Edit → Settings → Ta
 
 1. Creates and opens a self-contained CC-BY 4.0 Zotero sample note (`#taxonomy-playground`) pre-loaded with 3 short academic paragraphs and step-by-step callouts.
 2. **10s (Manual Palette):** Select any sentence in *Section 1* to reveal the floating 3-mode bar or press `Alt+6` (Methods), `Alt+4` (Findings), or `Alt+7` (Knowledge Gaps).
-3. **25s (AI Semantic Zing):** Select *Section 2* (`≥ 60` characters) to test the frosted-glass **`✨ Zing`** selection bar when **Taxonomy Triage for Zotero 7–10** is installed.
+3. **25s (AI Semantic Zing):** Select *Section 2* (`≥ 60` characters) to test the frosted-glass **`✨ Zing`** selection bar when **Taxonomy Triage for Zotero 7–11** is installed.
 4. **40s (Summary Card):** *Section 3* comes pre-coded. Click **`📊`** on the floating bar to insert a 2× HiDPI Visual Summary Card image or editable HTML Summary Boxes with **zero API key**.
 5. **55s (Scholar Easter Egg · *Epoché!*):** Press **`Alt+Shift+E`** (or rapid-click the **`✨`** sparkle button 5 times in Settings) to trigger a 1.5s prismatic shimmer and unlock the 4 museum-grade **Atelier Visual Book Themes** (*1890s Blueprint Cyanotype*, *Illuminated Manuscript Parchment*, *Swiss Bauhaus Grid*, and *Obsidian Synthwave*) across Zotero Taxonomy Triage!
 
@@ -78,7 +78,7 @@ Click **`🧪 Try 60-Second Live Playground`** inside **Edit → Settings → Ta
 
 Click the **`📊`** button in the PDF Reader toolbar, right-click any PDF/parent item in the library tree, or right-click any note (**📊 Extract Taxonomy Digest**) to generate color-grouped visual summary child notes with clickable `zotero://open-pdf/...` page/annotation back-links:
 
-![Zotero 7–10 Visual Taxonomy Summary Child Note](docs/summary-boxes.svg)
+![Zotero 7–11 Visual Taxonomy Summary Child Note](docs/summary-boxes.svg)
 
 ---
 
@@ -94,7 +94,7 @@ Click the **`📊`** button in the PDF Reader toolbar, right-click any PDF/paren
 | **Default & per-note fonts (`F`)** | Choose a global Default Note Font & size in Settings (applies live across your entire library), or click the compact **`F`** toolbar button to pick curated fonts, search all locally installed system fonts, or override a single note. Includes optional Google Fonts fallback (e.g. *Roboto Slab*, *Lora*, *Merriweather*, *Inter*). |
 | **`Alt+1` … `Alt+9` & `Alt+Shift+8`** | Applies palette text colors 1–9 to the selection (`Alt+Shift+8` applies explicit soft gray). |
 | **`Alt+Shift+1` … `Alt+Shift+7`** | Applies palette colors 1–7 as a **background highlight** (Zotero's 50% alpha convention, e.g. `#ffd40080`). |
-| **Colored underlines (`U`)** | Uses Zotero 7–10's native ProseMirror `underline` color mark (`<u style="text-decoration-color: …">`) via the floating bar's `U` mode or right-click `🖊️ Taxonomy Underline`. |
+| **Colored underlines (`U`)** | Uses Zotero 7–11's native ProseMirror `underline` color mark (`<u style="text-decoration-color: …">`) via the floating bar's `U` mode or right-click `🖊️ Taxonomy Underline`. |
 | **`Alt+0` / `Alt+Shift+0`** | Clears text color, highlight **and** colored underline / clears only the highlight. |
 | **`Alt+R` / `Alt+Shift+R` / `Alt+M` / `Alt+P` / `Alt+Shift+E`** | **`Alt+R`** repeats your most recently applied style in one keystroke; **`Alt+Shift+R`** arms the **Sticky Format Painter** to continuously paint selections on `mouseup` (`Escape` disarms); **`Alt+M`** cycles `A` Text / `🖍` Highlight / `U` Underline; **`Alt+P`** (or **`Ctrl+Shift+Click`**) opens the floating palette at your cursor with zero text selected; **`Alt+Shift+E`** unlocks the 4 Atelier Visual Book themes. |
 | **Interactive Taxonomy Digest Window (`📊`)** | Right-click any note or library item → **📊 Extract Taxonomy Digest → Interactive Digest Window…** to open a frosted-glass explorer with **clickable true-color circular slot filter pills** and live counts, keyword search, **keyboard-only navigation** (`j`/`k` move, `1..9` toggle slots, `0` reset, `Enter` jump, `c` copy quote+link, `/` search), click-to-jump directly into Zotero's ProseMirror note or PDF Reader page, Copy Markdown, Create Summary Note, and 1-click **Offline Visual Board** handoff to Taxonomy Triage. |
@@ -136,7 +136,7 @@ Six of these hexes match Zotero's built-in PDF annotation colors so note coding 
 2. In Zotero: **Tools → Plugins**, then the gear icon → **Install Plugin From File…**, and pick the `.xpi`.
 3. Open **Edit → Settings → Taxonomy Note-Taker** and click **`🧪 Try 60-Second Live Playground`** (or open any note, select a phrase, and press `Alt+1`).
 
-Requires Zotero 7 or newer (tested on Zotero 7–10). Better Notes, ZotLit, and Better BibTeX can be installed alongside it without shortcut collisions or monkey-patching.
+Requires Zotero 7 or newer (tested on Zotero 7–11). Better Notes, ZotLit, and Better BibTeX can be installed alongside it without shortcut collisions or monkey-patching.
 
 ### Build from source
 
@@ -184,13 +184,13 @@ u[style*="text-decoration-color"] { text-decoration-thickness: 2px; text-underli
 Machine-readable citation metadata is available in [`CITATION.cff`](CITATION.cff) (used by GitHub's *Cite this repository* sidebar), and offline test scope plus Public Beta limitations are documented in [`TESTING.md`](TESTING.md).
 
 **APA 7th Edition (§10.10 Computer Software):**
-> Aporia Atelier. (2026). *Taxonomy Note-Taker for Zotero 7–10* (Version 1.16.0) [Computer software]. https://github.com/Asstrole/zotero-taxonomy-notetaker
+> Aporia Atelier. (2026). *Taxonomy Note-Taker for Zotero 7–11* (Version 1.16.0) [Computer software]. https://github.com/Asstrole/zotero-taxonomy-notetaker
 
 **BibTeX:**
 ```bibtex
 @software{aporia_atelier_zotero_taxonomy_notetaker_2026,
   author  = {{Aporia Atelier}},
-  title   = {Taxonomy Note-Taker for Zotero 7--10},
+  title   = {Taxonomy Note-Taker for Zotero 7--11},
   version = {1.16.0},
   year    = {2026},
   url     = {https://github.com/Asstrole/zotero-taxonomy-notetaker},
@@ -199,7 +199,7 @@ Machine-readable citation metadata is available in [`CITATION.cff`](CITATION.cff
 ```
 
 **Sample Methods-Section Transparency Note (adapt as needed):**
-> Literature organization and quote-to-source verification were conducted locally using *Taxonomy Note-Taker for Zotero 7–10* (Aporia Atelier, 2026). Direct quotations and page locators were verified deterministically against local source documents prior to manuscript compilation. *(If optional LLM features were used, specify the model/provider and note that model outputs were checked against deterministic text-layer matching and researcher review; if offline mode was used, note that zero external LLM or cloud requests were executed.)*
+> Literature organization and quote-to-source verification were conducted locally using *Taxonomy Note-Taker for Zotero 7–11* (Aporia Atelier, 2026). Direct quotations and page locators were verified deterministically against local source documents prior to manuscript compilation. *(If optional LLM features were used, specify the model/provider and note that model outputs were checked against deterministic text-layer matching and researcher review; if offline mode was used, note that zero external LLM or cloud requests were executed.)*
 
 ## License
 

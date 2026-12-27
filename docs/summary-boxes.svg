@@ -7,13 +7,13 @@
   <circle cx="22" cy="20" r="6" fill="#FF6666"/>
   <circle cx="40" cy="20" r="6" fill="#FFD400"/>
   <circle cx="58" cy="20" r="6" fill="#5FB236"/>
-  <text x="78" y="25" font-size="13" font-weight="600" fill="#c4c8d4">Zotero 7–10 Child Note — Visual Taxonomy Summary</text>
+  <text x="78" y="25" font-size="13" font-weight="600" fill="#c4c8d4">Zotero 7–11 Child Note — Visual Taxonomy Summary</text>
   <rect x="572" y="9" width="172" height="22" rx="11" fill="#333642" stroke="#484d5c" stroke-width="1"/>
   <text x="658" y="24" text-anchor="middle" font-size="11" fill="#9ae0ff">Dynamic Slot Boxes · Back-Links</text>
 
   <!-- Note header -->
   <text x="28" y="70" font-size="17" font-weight="700" fill="#e6e9f0">PDF Taxonomy Summary — Urban Commons &amp; Neighborhood Trust</text>
-  <text x="28" y="88" font-size="11.5" fill="#8b909c">6 annotations across 3 taxonomy categories · Auto-colored from your active Zotero 7–10 palette</text>
+  <text x="28" y="88" font-size="11.5" fill="#8b909c">6 annotations across 3 taxonomy categories · Auto-colored from your active Zotero 7–11 palette</text>
 
   <!-- Green Findings Box (blockquote card) -->
   <g transform="translate(28, 104)">

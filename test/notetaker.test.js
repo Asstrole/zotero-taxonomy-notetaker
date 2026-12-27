@@ -222,7 +222,7 @@ describe("zotero-taxonomy-notetaker v1.12.0 pure helpers", () => {
     }
   });
 
-  it("lowercases annotationColor in applyExternalHighlightSnap (Zotero 7-10 validator guard)", () => {
+  it("lowercases annotationColor in applyExternalHighlightSnap (Zotero 7-11 validator guard)", () => {
     const src = fs.readFileSync(
       path.join(__dirname, "..", "addon", "content", "taxonomy-notetaker.js"),
       "utf8"

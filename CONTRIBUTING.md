@@ -1,6 +1,6 @@
-# Contributing to Taxonomy Note-Taker for Zotero 7–10
+# Contributing to Taxonomy Note-Taker for Zotero 7–11
 
-Thank you for contributing to **Taxonomy Note-Taker for Zotero 7–10** (Layer 1 · 9-Slot Semantic Coding of the **Aporia Atelier** Scholarly Research Suite).
+Thank you for contributing to **Taxonomy Note-Taker for Zotero 7–11** (Layer 1 · 9-Slot Semantic Coding of the **Aporia Atelier** Scholarly Research Suite).
 
 ## Reporting Bugs & Feature Suggestions
 
