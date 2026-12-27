@@ -1820,25 +1820,210 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
           name: "Batch Recolor Note Marks…",
           sub: "Swap all highlights/text/underlines from one slot to another",
           runTool: async () => {
-            const fromIn = { value: "1" };
-            const toIn = { value: "2" };
-            if (!Services.prompt.prompt(win, "Batch Recolor Note Marks (Step 1/2)", "Source slot number (1–9):", fromIn, null, {})) return;
-            if (!Services.prompt.prompt(win, "Batch Recolor Note Marks (Step 2/2)", "Target slot number (1–9):", toIn, null, {})) return;
-            const sFrom = slotInfo(String(fromIn.value || "").trim());
-            const sTo = slotInfo(String(toIn.value || "").trim());
-            if (!sFrom?.hex || !sTo?.hex || sFrom.hex === sTo.hex || !_notetakerCore?.applyBatchRecolorToText) return;
             const noteItem = editor?._item;
             if (!noteItem || !noteItem.isNote?.() || !guardLibraryWrite(noteItem.libraryID, { doc, what: "batch recolor" })) return;
-            const res = _notetakerCore.applyBatchRecolorToText(String(noteItem.getNote() || ""), {
-              mode: "recolor",
-              fromHex: sFrom.hex,
-              toHex: sTo.hex,
-              targets: { text: true, highlight: true, underline: true, subcode: true },
-            });
-            if (res && res.changed && typeof res.text === "string") {
-              noteItem.setNote(res.text);
-              await noteItem.saveTx();
+            if (!_notetakerCore?.applyBatchRecolorToText || !doc?.body) return;
+
+            const existingDlg = doc.getElementById(`${NS}-batch-recolor-backdrop`);
+            if (existingDlg) existingDlg.remove();
+
+            const isDarkDlg = Boolean(
+              doc.documentElement?.getAttribute("data-color-scheme") === "dark" ||
+                win?.matchMedia?.("(prefers-color-scheme: dark)")?.matches
+            );
+            const slots = [];
+            for (let s = 1; s <= 9; s++) {
+              slots.push(slotInfo(String(s)));
             }
+            let fromSlot = "1";
+            let toSlot = "2";
+            const targets = { highlight: true, text: true, underline: true, subcode: true };
+
+            const backdrop = doc.createElement("div");
+            backdrop.id = `${NS}-batch-recolor-backdrop`;
+            backdrop.style.cssText = [
+              "position:fixed",
+              "inset:0",
+              "z-index:2147483640",
+              "display:flex",
+              "align-items:center",
+              "justify-content:center",
+              "padding:14px",
+              "background:rgba(2,6,23,0.58)",
+              "backdrop-filter:blur(4px)",
+            ].join(";");
+
+            const modal = doc.createElement("div");
+            modal.setAttribute("role", "dialog");
+            modal.setAttribute("aria-modal", "true");
+            modal.setAttribute("aria-label", "Batch Recolor Note Marks");
+            modal.style.cssText = [
+              "width:min(440px, 95vw)",
+              "box-sizing:border-box",
+              "padding:14px 15px",
+              "border-radius:11px",
+              `border:1px solid ${isDarkDlg ? "rgba(148,163,184,0.3)" : "#cbd5e1"}`,
+              `background:${isDarkDlg ? "#0f172a" : "#ffffff"}`,
+              `color:${isDarkDlg ? "#f1f5f9" : "#0f172a"}`,
+              "box-shadow:0 18px 42px rgba(2,6,23,0.48)",
+              "font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif",
+              "font-size:12px",
+              "display:flex",
+              "flex-direction:column",
+              "gap:10px",
+            ].join(";");
+
+            const closeDlg = () => {
+              try { win.removeEventListener("keydown", onEsc, true); } catch (_) {}
+              try { backdrop.remove(); } catch (_) {}
+            };
+            const onEsc = (ev) => {
+              if (ev.key === "Escape") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeDlg();
+              }
+            };
+            win.addEventListener("keydown", onEsc, true);
+            backdrop.addEventListener("click", (ev) => {
+              if (ev.target === backdrop) closeDlg();
+            });
+
+            const paintModal = () => {
+              while (modal.firstChild) modal.firstChild.remove();
+              const topRow = doc.createElement("div");
+              topRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
+              const ttl = doc.createElement("div");
+              ttl.style.cssText = "font-size:13px;font-weight:750;";
+              ttl.textContent = "🔄 Batch Recolor Note Marks";
+              const xBtn = doc.createElement("button");
+              xBtn.type = "button";
+              xBtn.textContent = "×";
+              xBtn.style.cssText = `appearance:none;border:1px solid ${isDarkDlg ? "rgba(148,163,184,0.3)" : "#cbd5e1"};background:transparent;color:inherit;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;`;
+              xBtn.addEventListener("click", closeDlg);
+              topRow.append(ttl, xBtn);
+              modal.appendChild(topRow);
+
+              const makeSlotGrid = (headingText, activeVal, onPick) => {
+                const sec = doc.createElement("div");
+                sec.style.cssText = "display:flex;flex-direction:column;gap:5px;";
+                const lbl = doc.createElement("div");
+                lbl.style.cssText = "font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.78;";
+                lbl.textContent = headingText;
+                sec.appendChild(lbl);
+                const grid = doc.createElement("div");
+                grid.style.cssText = "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;";
+                for (const sl of slots) {
+                  const isSel = String(sl.slot) === String(activeVal);
+                  const sb = doc.createElement("button");
+                  sb.type = "button";
+                  sb.setAttribute("aria-pressed", isSel ? "true" : "false");
+                  sb.style.cssText = [
+                    "appearance:none",
+                    "display:flex",
+                    "align-items:center",
+                    "gap:5.5px",
+                    "padding:5px 7px",
+                    "border-radius:6.5px",
+                    `border:${isSel ? `1.5px solid ${sl.hex}` : `1px solid ${isDarkDlg ? "rgba(148,163,184,0.26)" : "#cbd5e1"}`}`,
+                    `background:${isSel ? (isDarkDlg ? "rgba(56,189,248,0.14)" : "#f1f5f9") : (isDarkDlg ? "rgba(15,23,42,0.7)" : "#f8fafc")}`,
+                    "color:inherit",
+                    "font-size:11px",
+                    "font-weight:650",
+                    "cursor:pointer",
+                    "min-width:0",
+                    "text-align:left",
+                  ].join(";");
+                  const dot = doc.createElement("span");
+                  dot.style.cssText = `width:10px;height:10px;border-radius:999px;flex:0 0 10px;background:${sl.hex};border:1px solid rgba(0,0,0,0.28);`;
+                  const txt = doc.createElement("span");
+                  txt.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+                  txt.textContent = `${sl.slot} · ${sl.name}`;
+                  sb.title = `Slot ${sl.slot}: ${sl.name} (${sl.hex})`;
+                  sb.append(dot, txt);
+                  sb.addEventListener("click", () => {
+                    onPick(String(sl.slot));
+                    paintModal();
+                  });
+                  grid.appendChild(sb);
+                }
+                sec.appendChild(grid);
+                return sec;
+              };
+
+              modal.appendChild(makeSlotGrid("1. Source Slot (From)", fromSlot, (v) => { fromSlot = v; }));
+              modal.appendChild(makeSlotGrid("2. Target Slot (To)", toSlot, (v) => { toSlot = v; }));
+
+              const tRow = doc.createElement("div");
+              tRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;padding-top:2px;";
+              for (const [tKey, tName] of [
+                ["highlight", "Highlights"],
+                ["text", "Colored Text"],
+                ["underline", "Underlines"],
+                ["subcode", "Subcodes"],
+              ]) {
+                const lab = doc.createElement("label");
+                lab.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;";
+                const cb = doc.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = Boolean(targets[tKey]);
+                cb.addEventListener("change", () => {
+                  targets[tKey] = Boolean(cb.checked);
+                  paintModal();
+                });
+                const spn = doc.createElement("span");
+                spn.textContent = tName;
+                lab.append(cb, spn);
+                tRow.appendChild(lab);
+              }
+              modal.appendChild(tRow);
+
+              const sFrom = slotInfo(fromSlot);
+              const sTo = slotInfo(toSlot);
+              const anyTarget = targets.highlight || targets.text || targets.underline || targets.subcode;
+              const canApply = Boolean(sFrom?.hex && sTo?.hex && sFrom.hex !== sTo.hex && anyTarget);
+
+              const foot = doc.createElement("div");
+              foot.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;";
+              const previewTxt = doc.createElement("span");
+              previewTxt.style.cssText = "font-size:11px;opacity:0.8;";
+              previewTxt.textContent = sFrom.hex === sTo.hex
+                ? "Pick two different color slots."
+                : `Slot ${sFrom.slot} (${sFrom.name}) → Slot ${sTo.slot} (${sTo.name})`;
+              const btnBox = doc.createElement("div");
+              btnBox.style.cssText = "display:inline-flex;gap:6px;";
+              const cancelB = doc.createElement("button");
+              cancelB.type = "button";
+              cancelB.textContent = "Cancel";
+              cancelB.style.cssText = `appearance:none;padding:5px 10px;border-radius:6px;border:1px solid ${isDarkDlg ? "rgba(148,163,184,0.3)" : "#cbd5e1"};background:transparent;color:inherit;font-size:11.5px;font-weight:600;cursor:pointer;`;
+              cancelB.addEventListener("click", closeDlg);
+              const applyB = doc.createElement("button");
+              applyB.type = "button";
+              applyB.textContent = "Recolor Marks";
+              applyB.disabled = !canApply;
+              applyB.style.cssText = `appearance:none;padding:5px 11px;border-radius:6px;border:1px solid ${canApply ? "#0ea5e9" : "rgba(148,163,184,0.3)"};background:${canApply ? "#0284c7" : "rgba(148,163,184,0.2)"};color:#ffffff;font-size:11.5px;font-weight:700;cursor:${canApply ? "pointer" : "not-allowed"};opacity:${canApply ? "1" : "0.55"};`;
+              applyB.addEventListener("click", async () => {
+                if (!canApply) return;
+                closeDlg();
+                const res = _notetakerCore.applyBatchRecolorToText(String(noteItem.getNote() || ""), {
+                  mode: "recolor",
+                  fromHex: sFrom.hex,
+                  toHex: sTo.hex,
+                  targets,
+                });
+                if (res && res.changed && typeof res.text === "string") {
+                  noteItem.setNote(res.text);
+                  await noteItem.saveTx();
+                }
+              });
+              btnBox.append(cancelB, applyB);
+              foot.append(previewTxt, btnBox);
+              modal.appendChild(foot);
+            };
+
+            paintModal();
+            backdrop.appendChild(modal);
+            doc.body.appendChild(backdrop);
           },
         },
         {
