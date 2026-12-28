@@ -1896,12 +1896,28 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
               const ttl = doc.createElement("div");
               ttl.style.cssText = "font-size:13px;font-weight:750;";
               ttl.textContent = "🔄 Batch Recolor Note Marks";
+              const topActs = doc.createElement("div");
+              topActs.style.cssText = "display:inline-flex;align-items:center;gap:6px;";
+              const pgzRef = (win && win.AporiaPipelineGuideZotero) || (typeof AporiaPipelineGuideZotero !== "undefined" ? AporiaPipelineGuideZotero : null);
+              if (pgzRef && typeof pgzRef.openStudioGuideDialog === "function") {
+                const hBtn = doc.createElement("button");
+                hBtn.type = "button";
+                hBtn.textContent = "?";
+                hBtn.title = "Open WCAG Contrast Auditor & Batch Recolor Visual Guide";
+                hBtn.setAttribute("aria-label", "Open WCAG Contrast Auditor & Batch Recolor Visual Guide");
+                hBtn.style.cssText = `appearance:none;border:1px solid ${isDarkDlg ? "rgba(167,139,250,0.45)" : "#c4b5fd"};background:${isDarkDlg ? "rgba(139,92,246,0.16)" : "#f5f3ff"};color:${isDarkDlg ? "#c4b5fd" : "#6d28d9"};border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:12px;font-weight:800;line-height:1;`;
+                hBtn.addEventListener("click", () => {
+                  pgzRef.openStudioGuideDialog(doc, "taxonomy-notetaker", { initialTab: "wcag-recolor" });
+                });
+                topActs.appendChild(hBtn);
+              }
               const xBtn = doc.createElement("button");
               xBtn.type = "button";
               xBtn.textContent = "×";
               xBtn.style.cssText = `appearance:none;border:1px solid ${isDarkDlg ? "rgba(148,163,184,0.3)" : "#cbd5e1"};background:transparent;color:inherit;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;`;
               xBtn.addEventListener("click", closeDlg);
-              topRow.append(ttl, xBtn);
+              topActs.appendChild(xBtn);
+              topRow.append(ttl, topActs);
               modal.appendChild(topRow);
 
               const makeSlotGrid = (headingText, activeVal, onPick) => {
