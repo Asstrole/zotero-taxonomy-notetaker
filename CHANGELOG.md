@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.1] - 2026-12-28
+
+- Optional `22px` Zotero bottom status bar & smart-sorted L0-L5 Violet Orb menu, 2-tier Aporia Orb sizing (`:not(.tnt-tool)` guard), `[?]` modal help parity, and synced `template-core.js` v1.18.1.
+
 ## [1.16.0] - 2026-12-25
 
 - **Zotero 11 (`Firefox 153 ESR`) Compatibility, Multi-Window Active-Pane Resolution & Extended Dates (`2026-12-26`):** Bumped `strict_max_version` to `"11.*"`, migrated `bootstrap.js` to `Services.scriptloader.loadSubScriptWithOptions(..., { allowUnsafeURL: true })`, updated selection/collection lookups and `6`-way `pipeline-guide-zotero.js` to resolve `Zotero.getActiveZoteroPane()` (`zp.document?.defaultView`), and synced `2`-way `template-core.js` with Zotero 11 historical BCE, range, approximate, literal quoted, and `Original Date` (`1890/2020`) support.
