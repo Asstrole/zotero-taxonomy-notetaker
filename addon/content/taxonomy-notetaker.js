@@ -5658,9 +5658,14 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         copyStr(formatted.markdown);
       },
       onStageShareKit: async (filtered, srcMode, dlgWin) => {
+        const targetWin = dlgWin || parentWin || (typeof Zotero !== "undefined" && Zotero.getMainWindow && Zotero.getMainWindow());
+        const pgz =
+          (targetWin && targetWin.AporiaPipelineGuideZotero) ||
+          (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) ||
+          (typeof Zotero !== "undefined" && Zotero.AporiaPipelineGuideZotero);
         const bridge = getTriageBridge();
-        if (!bridge || typeof bridge.stageAssetsInShareKit !== "function") {
-          throw new Error("Enable Taxonomy Triage to stage digests into the Colleague Share Kit Cart.");
+        if ((!pgz || typeof pgz.stageZoteroShareKitAssets !== "function") && (!bridge || typeof bridge.stageAssetsInShareKit !== "function")) {
+          throw new Error("Share Kit Cart runtime unavailable.");
         }
         const groups = groupDigestItems(filtered);
         const formatted = formatTaxonomySummary(groups, {
@@ -5670,20 +5675,28 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         });
         const dateISO = new Date().toISOString().slice(0, 10);
         const slug = String(title || "Taxonomy_Digest").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
-        await bridge.stageAssetsInShareKit(
-          [
-            {
-              id: `ext_digest_${slug}_${dateISO}`,
-              title: `Taxonomy Digest — ${title || "Coded Passages"}`,
-              fileName: `Taxonomy_Digest_${slug}_${dateISO}.md`,
-              ext: ".md",
-              content: formatted.markdown,
-              tags: ["#taxonomy-digest", "#coded-passages"],
-            },
-          ],
-          { parentWin: dlgWin || parentWin, openShareTab: true }
-        );
-        return `Staged ${filtered.length} coded passage(s) into Colleague Share Kit Cart.`;
+        const payload = [
+          {
+            id: `ext_digest_${slug}_${dateISO}`,
+            title: `Taxonomy Digest — ${title || "Coded Passages"}`,
+            fileName: `Taxonomy_Digest_${slug}_${dateISO}.md`,
+            ext: ".md",
+            stageId: "l1",
+            sourceLabel: "Taxonomy Note-Taker",
+            content: formatted.markdown,
+            tags: ["#taxonomy-digest", "#coded-passages"],
+          },
+        ];
+        if (pgz && typeof pgz.stageZoteroShareKitAssets === "function") {
+          await pgz.stageZoteroShareKitAssets(targetWin, payload, {
+            stageId: "l1",
+            sourceLabel: "Taxonomy Note-Taker",
+            openShareTab: false,
+          });
+        } else {
+          await bridge.stageAssetsInShareKit(payload, { parentWin: targetWin, openShareTab: false });
+        }
+        return `🎁 Staged ${filtered.length} coded passage(s) into 🛒 Colleague Share Kit.`;
       },
       onCreateSummaryNote: async (filtered, srcMode) => {
         const groups = groupDigestItems(filtered);
@@ -7211,7 +7224,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.4",
+        version: addonVersion || "1.16.5",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -8756,7 +8769,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.4",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.5",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9396,7 +9409,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.4",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.5",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,

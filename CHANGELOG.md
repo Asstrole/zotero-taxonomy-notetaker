@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.5] - 2026-12-29
+
+- **Universal 2-Compartment `[🛒]` Atelier Cart Drawer (`🎁 Colleague Share Kit` | `📸 Diagnostic Snaps`):** Upgraded the top-right `[🛒 N]` header cart across all 17 UI plugins into a dual-compartment visual workbench with strict egress isolation, emerald-cyan Share Kit pulse cues, inline SVG/snippet previews, `👁️ Visual Peek` lightbox, pure-JS `.zip` export (`00_SHARE_KIT_MANIFEST.md`), fail-closed `IRB Shield` path & schema blocking, standalone cold-start operation without `Taxonomy Triage`, and bidirectional `Command Center → Share Kit` sync.
+
 ## [1.16.4] - 2026-12-29
 
 - Synced `template-core.js` (`v1.18.4`) and 18-repository Zotero suite navigation (`Qualitative Studio` `L1.5` & `Evidence Loom` `L3.5` native Zotero launchers + cascading `Open in Obsidian` submenu), expanded Preferences suite health status to all 8 Zotero add-ons, and added calibrated Aporia Violet scrollbars.
