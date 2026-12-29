@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.2] - 2026-12-29
+
+- Complete 14-stage `L0 → L5` Zotero main suite menu & 11-icon `Apps ▾` companion bar with `obsidian://aporia-atelier` bridge, `[Orb] Atelier` column Digest/Tag-Tree integration, and synced `template-core.js` v1.18.2.
+
 ## [1.16.1] - 2026-12-28
 
 - Optional `22px` Zotero bottom status bar & smart-sorted L0-L5 Violet Orb menu, 2-tier Aporia Orb sizing (`:not(.tnt-tool)` guard), `[?]` modal help parity, and synced `template-core.js` v1.18.1.
