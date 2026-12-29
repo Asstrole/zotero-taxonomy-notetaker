@@ -21,7 +21,7 @@ python3 build.py
 - Keep `notetaker-core.js`, `tag-tree-core.js`, and `template-core.js` byte-identical (`cmp -s`) with their sibling Aporia Atelier repositories.
 - Apply note colors, highlights, colored underlines, and `#subcode` chips through atomic ProseMirror transactions without monkey-patching Zotero internals.
 - Cleanly tear down all injected note toolbars, preference panes, overlays, and `Zotero.ResearcherSuiteRegistry` hooks on shutdown.
-- **Shared Module Byte-Parity (`cmp -s`):** Shared pure-JS cores and cross-app `pipeline-guide-*` modules across the 16-repository Aporia Atelier suite must remain byte-identical across every consuming repository and pass all unit tests + Zero-PII checks before opening a pull request.
+- **Shared Module Byte-Parity (`cmp -s`):** Shared pure-JS cores and cross-app `pipeline-guide-*` modules across the 18-repository Aporia Atelier suite must remain byte-identical across every consuming repository and pass all unit tests + Zero-PII checks before opening a pull request.
 
 ## Pull Requests
 

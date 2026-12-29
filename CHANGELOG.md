@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.4] - 2026-12-29
+
+- Synced `template-core.js` (`v1.18.4`) and 18-repository Zotero suite navigation (`Qualitative Studio` `L1.5` & `Evidence Loom` `L3.5` native Zotero launchers + cascading `Open in Obsidian` submenu), expanded Preferences suite health status to all 8 Zotero add-ons, and added calibrated Aporia Violet scrollbars.
+
 ## [1.16.3] - 2026-12-29
 
 - Hardened Zotero 11 & Flatpak/Wayland `obsidian://aporia-atelier` protocol launcher (`nsIHandlerInfo.launchWithURI` with `docShell` Wayland activation context, `clearMozillaVariables()`, active-vault routing, launch toast, and synced `template-core.js` v1.18.3).

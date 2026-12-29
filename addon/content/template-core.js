@@ -1,4 +1,4 @@
-/* Zotero Desk — Pure-JS Visual Import Template Engine (v1.18.3)
+/* Zotero Desk — Pure-JS Visual Import Template Engine (v1.18.4)
  * Zero DOM, zero Node fs, zero network globals, zero regex lookbehinds.
  * Exports module.exports (for node --test / bundling) and globalThis.TaxonomyZoteroTemplateCore.
  */
@@ -51,7 +51,7 @@
   }
 
   const FALLBACK_CORE = {
-    PLUGIN_VERSION: "1.18.3",
+    PLUGIN_VERSION: "1.18.4",
     META_START: "<!-- TNT_META_START -->",
     META_END: "<!-- TNT_META_END -->",
     SYNC_START: "<!-- TNT_SYNC_START -->",
@@ -955,7 +955,7 @@
       collections: Array.isArray(c.collectionNames) ? c.collectionNames : [],
       tags: cleanTags,
       tzs_synced_at: c.syncedAtIso || new Date().toISOString(),
-      tzs_version: core.PLUGIN_VERSION || "1.18.3",
+      tzs_version: core.PLUGIN_VERSION || "1.18.4",
     };
 
     const result = {};

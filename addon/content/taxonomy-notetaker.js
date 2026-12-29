@@ -7211,8 +7211,17 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.3",
+        version: addonVersion || "1.16.4",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
+      },
+      {
+        id: "qualitative-studio",
+        label: "Qualitative Studio",
+        active: Boolean(Zotero.QualitativeStudio),
+        version: Zotero.QualitativeStudio?.version || "",
+        tooltip: Zotero.QualitativeStudio
+          ? "Qualitative Studio Layer 1.5 active (6-tab CAQDAS codebook, media transcripts, triangulation & REFI-QDA)"
+          : "Optional: install Qualitative Studio for Zotero CAQDAS coding, transcripts & REFI-QDA (.qdpx)",
       },
       {
         id: "triage",
@@ -7233,6 +7242,15 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
           : "Optional: install Taxonomy Constellation for cross-corpus visual synthesis",
       },
       {
+        id: "evidence-loom",
+        label: "Evidence Loom",
+        active: Boolean(Zotero.EvidenceLoom),
+        version: Zotero.EvidenceLoom?.version || "",
+        tooltip: Zotero.EvidenceLoom
+          ? "Evidence Loom Layer 3.5 active (zero-CLI manuscript outliner, N_eff gauge & R&R Rebuttal Studio)"
+          : "Optional: install Evidence Loom for zero-CLI Zotero manuscript weaving & .docx/.tex/.qmd/.typ compilation",
+      },
+      {
         id: "citation-provenance",
         label: "Citation Provenance Auditor",
         active: Boolean(Zotero.CitationProvenance),
@@ -7249,6 +7267,15 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         tooltip: Zotero.LibrarySentinel
           ? "Library Sentinel Layer 0 active (APA 7 case linter, preprint upgrades & duplicate audit)"
           : "Optional: install Library Sentinel for offline Zotero library hygiene",
+      },
+      {
+        id: "atelier-organon",
+        label: "Atelier Organon",
+        active: Boolean(Zotero.AtelierOrganon),
+        version: Zotero.AtelierOrganon?.version || "",
+        tooltip: Zotero.AtelierOrganon
+          ? "Atelier Organon Layer 5 active (multi-model AI workbench, Blueprint Studio & F4 Suite Doctor)"
+          : "Optional: install Atelier Organon for Zotero multi-model AI synthesis & Visual Blueprints",
       },
     ];
     const providerSummary = st
@@ -8729,7 +8756,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.3",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.4",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9369,7 +9396,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.3",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.4",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,
