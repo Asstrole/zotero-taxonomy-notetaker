@@ -64,7 +64,7 @@ function loadBootstrapHarness({ loadSubScriptImpl, reason }) {
 test("W2-FA-60 & W2-FA-69: bootstrap.js gates startupcache-invalidate off cold start, uses safe loadFresh, destructs chromeHandle, and has 1.16.0 fallbacks", async () => {
   const bootSrc = fs.readFileSync(path.join(__dirname, "../addon/bootstrap.js"), "utf8");
   const ntSrc = fs.readFileSync(path.join(__dirname, "../addon/content/taxonomy-notetaker.js"), "utf8");
-  assert.equal(manifest.version, "1.16.2");
+  assert.equal(manifest.version, "1.16.3");
   assert.doesNotMatch(bootSrc, /"1\.1[245]\.0"/, "bootstrap.js must not retain stale 1.14.0/1.15.0 fallbacks");
   assert.doesNotMatch(ntSrc, /addonVersion \|\| "1\.1[25]\.0"/, "taxonomy-notetaker.js must not retain stale 1.12.0/1.15.0 fallbacks");
 

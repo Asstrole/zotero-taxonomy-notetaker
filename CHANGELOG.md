@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.3] - 2026-12-29
+
+- Hardened Zotero 11 & Flatpak/Wayland `obsidian://aporia-atelier` protocol launcher (`nsIHandlerInfo.launchWithURI` with `docShell` Wayland activation context, `clearMozillaVariables()`, active-vault routing, launch toast, and synced `template-core.js` v1.18.3).
+
 ## [1.16.2] - 2026-12-29
 
 - Complete 14-stage `L0 → L5` Zotero main suite menu & 11-icon `Apps ▾` companion bar with `obsidian://aporia-atelier` bridge, `[Orb] Atelier` column Digest/Tag-Tree integration, and synced `template-core.js` v1.18.2.
