@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.8] - 2026-12-30
+
+- Universal [🛒] Share Kit 8-stage Coverage Annunciator & 2x2 Cockpit Bridge, itemized 00_Contents.md reader's guide, Zotero 7-11 FilePicker .zip/.svg/2x .png saves, and live colorScheme Light-Mode status bar sync.
+
 ## [1.16.7] - 2026-12-30
 
 - Upgraded shared Zotero 7-11 chart stage engine with inline pan/zoom HUD, full-screen Pop-Out Chart Lightbox (Slate/Paper toggle, .svg & 2x .png export), and Universal Share Kit staging.
