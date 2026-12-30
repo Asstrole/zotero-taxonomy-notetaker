@@ -24,7 +24,7 @@ async function startup({ id, version, rootURI }, reason) {
     ["content", "taxonomy-notetaker", rootURI + "content/"],
   ]);
 
-  const verQ = `?v=${encodeURIComponent(version || "1.16.5")}`;
+  const verQ = `?v=${encodeURIComponent(version || "1.16.6")}`;
   const isUriLoadError = (err) => {
     if (!err) return false;
     const name = String(err.name || "");
@@ -93,7 +93,7 @@ async function startup({ id, version, rootURI }, reason) {
     const ctx = {
       rootURI,
       addonID: id,
-      addonVersion: version || "1.16.5",
+      addonVersion: version || "1.16.6",
       TagTreeCore: tagCoreCtx.module.exports,
       NotetakerCore: ntCoreCtx.module.exports,
       TemplateCore: tplCoreCtx.module.exports,
