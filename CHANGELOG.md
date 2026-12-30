@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.9] - 2026-12-31
+
+- ProseMirror note-iframe floating [Ⓐ] Orb (#tnt-aa-orb) & Tag Tree seal unified L0–L5 Suite Menu routing with cross-frame bounds translation, plus Dual-Open ([Open Note | ⧉] & [Open PDF | ⧉]) pop-out clusters in Interactive Taxonomy Digest.
+
 ## [1.16.8] - 2026-12-30
 
 - Universal [🛒] Share Kit 8-stage Coverage Annunciator & 2x2 Cockpit Bridge, itemized 00_Contents.md reader's guide, Zotero 7-11 FilePicker .zip/.svg/2x .png saves, and live colorScheme Light-Mode status bar sync.

@@ -233,4 +233,32 @@ describe("zotero-taxonomy-notetaker v1.12.0 pure helpers", () => {
     const block = src.slice(start, end !== -1 ? end : start + 900);
     assert.ok(/annotationColor\s*=\s*String\([^)]*\)\.toLowerCase\(\)/.test(block), "applyExternalHighlightSnap must lowercase annotationColor for Zotero item.js");
   });
+
+  it("routes Note-Taker floating (#tnt-aa-orb) and Tag Tree (.tnt-tt-aa-seal) Atelier orbs to unified Zotero Suite & Active Study menu", () => {
+    const pgzSrc = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "pipeline-guide-zotero.js"),
+      "utf8"
+    );
+    assert.ok(pgzSrc.includes('"[class*=\'-aa-seal\']"'), "ZOTERO_UNIFIED_ORB_SELECTOR must match *-aa-seal");
+    assert.ok(pgzSrc.includes('"[class*=\'-aa-orb\']"'), "ZOTERO_UNIFIED_ORB_SELECTOR must match *-aa-orb");
+    assert.ok(pgzSrc.includes('"[id$=\'-aa-orb\']"'), "ZOTERO_UNIFIED_ORB_SELECTOR must match *-aa-orb IDs");
+
+    const ntSrc = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "taxonomy-notetaker.js"),
+      "utf8"
+    );
+    assert.ok(
+      ntSrc.includes("handleZoteroAporiaOrbActivation(hostWin, hostDoc, aaOrb.__aaHostVirtualAnchor"),
+      "#tnt-aa-orb must bridge iframe coordinates to hostWin handleZoteroAporiaOrbActivation"
+    );
+
+    const ttSrc = fs.readFileSync(
+      path.join(__dirname, "..", "addon", "content", "tag-tree-window.js"),
+      "utf8"
+    );
+    assert.ok(
+      ttSrc.includes("handleZoteroAporiaOrbActivation(window, doc, aaSeal"),
+      "tag-tree-window .tnt-tt-aa-seal must delegate to handleZoteroAporiaOrbActivation"
+    );
+  });
 });

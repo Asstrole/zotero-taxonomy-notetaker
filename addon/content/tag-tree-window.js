@@ -485,21 +485,33 @@
     }
     hRight.appendChild(guideBtn);
 
-    const openTtCc = () => {
-      const z = getZotero();
-      const cc = z && z.TaxonomyTriage && z.TaxonomyTriage.api && z.TaxonomyTriage.api.openCommandCenterWindow;
-      if (typeof cc === "function") cc({ parentWin: window, tab: "objectives" });
-    };
     const aaSeal = el(doc, "button", "tnt-tt-aa-seal");
     aaSeal.setAttribute("type", "button");
-    aaSeal.setAttribute("title", "Aporia Atelier — Open Command Center");
+    const aaTip =
+      "Aporia Atelier — Click for L0 → L5 Suite & Active Study menu · Shift+Click for Command Center";
+    aaSeal.setAttribute("title", aaTip);
+    aaSeal.setAttribute("aria-label", aaTip);
     const aaSealImg = doc.createElementNS(XHTML_NS, "img");
     aaSealImg.setAttribute("src", "chrome://taxonomy-notetaker/content/icons/aporia-atelier.svg");
     aaSealImg.setAttribute("width", "22");
     aaSealImg.setAttribute("height", "22");
     aaSealImg.setAttribute("alt", "");
     aaSeal.appendChild(aaSealImg);
-    aaSeal.addEventListener("click", openTtCc);
+    aaSeal.addEventListener("click", (ev) => {
+      const z = getZotero();
+      const pgz =
+        (typeof window !== "undefined" && window.AporiaPipelineGuideZotero) ||
+        (z && z.AporiaPipelineGuideZotero) ||
+        null;
+      if (pgz && typeof pgz.handleZoteroAporiaOrbActivation === "function") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pgz.handleZoteroAporiaOrbActivation(window, doc, aaSeal, ev, { stageId: "l1" });
+        return;
+      }
+      const cc = z && z.TaxonomyTriage && z.TaxonomyTriage.api && z.TaxonomyTriage.api.openCommandCenterWindow;
+      if (typeof cc === "function") cc({ parentWin: window, tab: "objectives" });
+    });
     hRight.appendChild(aaSeal);
     header.appendChild(hRight);
     root.appendChild(header);

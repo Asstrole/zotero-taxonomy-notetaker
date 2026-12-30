@@ -203,11 +203,11 @@ window.TaxonomyNotetakerDigest = (function () {
     });
   }
 
-  function jumpToItem(it) {
+  function jumpToItem(it, openInWindow = false) {
     if (!it || !io) return;
     if (typeof io.onJumpToItem === "function") {
       try {
-        io.onJumpToItem(it, sourceMode);
+        io.onJumpToItem(it, sourceMode, { openInWindow: Boolean(openInWindow) });
       } catch (e) {
         showStatus(`Jump failed: ${e.message || e}`, true);
       }
@@ -350,6 +350,26 @@ window.TaxonomyNotetakerDigest = (function () {
           copySingleItem(it, fmtId);
         });
         citeRow.appendChild(cb);
+      }
+      const openLbl = sourceMode === "pdf" ? (it.pageDisplay ? `Open PDF p. ${it.pageDisplay}` : "Open PDF") : "Open Note";
+      const openBtn = document.createElementNS(NS, "button");
+      openBtn.type = "button";
+      openBtn.className = "tnt-dig-cite-pill";
+      openBtn.textContent = openLbl;
+      openBtn.title = sourceMode === "pdf" ? "Open annotation in Zotero Reader" : "Focus passage in Zotero Note";
+      openBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        jumpToItem(it, false);
+      });
+      citeRow.appendChild(openBtn);
+      const pgz = window.AporiaPipelineGuideZotero || null;
+      if (pgz && typeof pgz.pairZoteroButtonWithPopout === "function") {
+        const cluster = pgz.pairZoteroButtonWithPopout(document, openBtn, () => jumpToItem(it, true), {
+          title: sourceMode === "pdf"
+            ? "Open annotation in a standalone Zotero Reader window"
+            : "Open note in a standalone Zotero Note Editor window",
+        });
+        if (cluster) cluster.addEventListener("click", (ev) => ev.stopPropagation());
       }
       row.appendChild(citeRow);
 

@@ -1204,6 +1204,7 @@
 #${BAR_ID} {
   position: fixed; z-index: 2147483000; display: none; align-items: center; gap: 3px;
   padding: 4px 7px; border-radius: 999px; user-select: none; -moz-user-select: none;
+  max-width: calc(100vw - 8px); box-sizing: border-box; overflow-x: auto; scrollbar-width: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
   border: 1px solid rgba(217, 119, 6, 0.3);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 18px rgba(15, 23, 42, 0.16);
@@ -1563,9 +1564,8 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
     const aaOrb = doc.createElement("button");
     aaOrb.id = AA_ORB_ID;
     aaOrb.type = "button";
-    aaOrb.title = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow
-      ? "Aporia Atelier · Open Command Center"
-      : "Aporia Atelier · Open Taxonomy Note-Taker Settings";
+    aaOrb.title =
+      "Aporia Atelier — Click for L0 → L5 Suite & Active Study menu · Shift+Click for Command Center";
     aaOrb.setAttribute("aria-label", aaOrb.title);
     try {
       const darkPref = win.matchMedia && win.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1590,6 +1590,116 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
     aaOrb.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const hostWin = (win && win.top && win.top !== win ? win.top : null) || Zotero.getMainWindow?.() || win;
+      const hostDoc = hostWin && hostWin.document;
+      const pgz =
+        (hostWin && hostWin.AporiaPipelineGuideZotero) ||
+        Zotero.AporiaPipelineGuideZotero ||
+        (typeof AporiaPipelineGuideZotero !== "undefined" ? AporiaPipelineGuideZotero : null);
+      if (pgz && typeof pgz.handleZoteroAporiaOrbActivation === "function" && hostDoc) {
+        if (!aaOrb.__aaHostVirtualAnchor || aaOrb.__aaHostVirtualAnchor.ownerDocument !== hostDoc) {
+          aaOrb.__aaHostVirtualAnchor = {
+            id: AA_ORB_ID,
+            className: "tnt-aa-float-orb",
+            ownerDocument: hostDoc,
+            classList: aaOrb.classList,
+            __aaRawElement: aaOrb,
+            __aaSubWin: win,
+            contains: (node) => {
+              try {
+                return Boolean(node && (node === aaOrb || aaOrb.contains(node)));
+              } catch (_) {
+                return false;
+              }
+            },
+            getBoundingClientRect: () => {
+              if (typeof pgz.translateRectToHostWindow === "function") {
+                return pgz.translateRectToHostWindow(aaOrb, win, hostWin, hostDoc);
+              }
+              const r = aaOrb.getBoundingClientRect();
+              let dx = 0;
+              let dy = 0;
+              let cur = win;
+              let translated = false;
+              for (let depth = 0; depth < 8 && cur && cur !== hostWin; depth++) {
+                let fe = null;
+                try {
+                  fe =
+                    cur.frameElement ||
+                    (cur.browsingContext && cur.browsingContext.embedderElement) ||
+                    (cur.docShell && cur.docShell.chromeEventHandler) ||
+                    null;
+                } catch (_) {
+                  fe = null;
+                }
+                if (!fe || typeof fe.getBoundingClientRect !== "function") break;
+                const fr = fe.getBoundingClientRect();
+                dx += fr.left || 0;
+                dy += fr.top || 0;
+                translated = true;
+                const nextWin = (fe.ownerDocument && fe.ownerDocument.defaultView) || (cur.parent !== cur ? cur.parent : null);
+                if (!nextWin || nextWin === cur) break;
+                cur = nextWin;
+              }
+              if (!translated && cur !== hostWin && Number.isFinite(win.mozInnerScreenX) && Number.isFinite(hostWin.mozInnerScreenX)) {
+                dx = win.mozInnerScreenX - hostWin.mozInnerScreenX;
+                dy = win.mozInnerScreenY - hostWin.mozInnerScreenY;
+              }
+              return {
+                left: r.left + dx,
+                right: r.right + dx,
+                top: r.top + dy,
+                bottom: r.bottom + dy,
+                width: r.width,
+                height: r.height,
+              };
+            },
+          };
+        }
+        if (e.shiftKey) {
+          hide();
+          pgz.handleZoteroAporiaOrbActivation(hostWin, hostDoc, aaOrb.__aaHostVirtualAnchor, e, { stageId: "l1" });
+          return;
+        }
+        if (typeof aaOrb.__tntHostCleanup === "function") {
+          aaOrb.__tntHostCleanup();
+        }
+        pgz.handleZoteroAporiaOrbActivation(hostWin, hostDoc, aaOrb.__aaHostVirtualAnchor, e, { stageId: "l1" });
+        const popEl = hostDoc.getElementById("aa-zotero-status-menu-pop");
+        if (popEl && !popEl.__tntFloatHideBound) {
+          popEl.__tntFloatHideBound = true;
+          const cleanupHostListeners = () => {
+            hostDoc.removeEventListener("mousedown", onHostDown, true);
+            hostDoc.removeEventListener("click", onHostClick, false);
+            aaOrb.__tntHostCleanup = null;
+          };
+          const onHostDown = (hev) => {
+            const ht = hev && hev.target;
+            const sub1 = hostDoc.getElementById("aa-zotero-status-pack-sub");
+            const sub2 = hostDoc.getElementById("aa-zotero-status-obs-sub");
+            const inMenu = Boolean(
+              ht &&
+                (popEl.contains(ht) ||
+                  (sub1 && sub1.contains(ht)) ||
+                  (sub2 && sub2.contains(ht)))
+            );
+            if (!inMenu) {
+              cleanupHostListeners();
+              hide();
+            }
+          };
+          const onHostClick = () => {
+            if (!popEl.isConnected) {
+              cleanupHostListeners();
+              hide();
+            }
+          };
+          aaOrb.__tntHostCleanup = cleanupHostListeners;
+          hostDoc.addEventListener("mousedown", onHostDown, true);
+          hostDoc.addEventListener("click", onHostClick, false);
+        }
+        return;
+      }
       hide();
       const cc = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow;
       if (typeof cc === "function") {
@@ -1599,16 +1709,31 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       }
     });
 
+    const getNoteViewportW = () => {
+      const cw = (doc && doc.documentElement && doc.documentElement.clientWidth) || 0;
+      const iw = (win && win.innerWidth) || 0;
+      return cw > 0 && iw > 0 ? Math.min(cw, iw) : (cw || iw || 360);
+    };
+
     const positionAaOrb = (barLeft, barTop, bw, bh) => {
+      const vw = getNoteViewportW();
       const orbW = aaOrb.offsetWidth || 30;
       const orbH = aaOrb.offsetHeight || 30;
-      const gap = 7;
+      const gap = 6;
       let orbLeft = barLeft + bw + gap;
-      if (orbLeft + orbW > win.innerWidth - 4) {
-        orbLeft = Math.max(4, barLeft - gap - orbW);
+      if (orbLeft + orbW > vw - 4) {
+        if (barLeft - gap - orbW >= 4) {
+          orbLeft = barLeft - gap - orbW;
+        } else {
+          orbLeft = Math.max(4, vw - orbW - 4);
+        }
+      }
+      let orbTop = barTop + (bh - orbH) / 2;
+      if (orbLeft < barLeft + bw && orbLeft + orbW > barLeft) {
+        orbTop = barTop + bh + 5 <= (win.innerHeight || 600) - orbH - 4 ? barTop + bh + 5 : Math.max(4, barTop - orbH - 5);
       }
       aaOrb.style.left = `${Math.round(orbLeft)}px`;
-      aaOrb.style.top = `${Math.round(barTop + (bh - orbH) / 2)}px`;
+      aaOrb.style.top = `${Math.round(orbTop)}px`;
       aaOrb.classList.add(`${NS}-visible`);
     };
 
@@ -3136,13 +3261,16 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       }
       if (!anchor) return false;
       pinnedAtCursor = true;
+      bar.style.left = "0px";
       bar.classList.add(`${NS}-visible`);
-      const bw = bar.offsetWidth || 300;
+      const vw = getNoteViewportW();
+      const bw = Math.min(vw - 8, Math.ceil(bar.getBoundingClientRect().width || bar.offsetWidth || 300));
       const bh = bar.offsetHeight || 30;
+      const orbReserve = bw + 36 + 8 <= vw ? 36 : 0;
       const minTop = getEditorMinTop();
       let top = anchor.top - bh - 8;
       if (top < minTop) top = Math.min(win.innerHeight - bh - 8, anchor.bottom + 8);
-      const left = Math.min(Math.max(4, anchor.left + anchor.width / 2 - bw / 2), Math.max(4, win.innerWidth - bw - 4));
+      const left = Math.min(Math.max(4, anchor.left + anchor.width / 2 - bw / 2), Math.max(4, vw - bw - 4 - orbReserve));
       bar.style.top = `${Math.round(top)}px`;
       bar.style.left = `${Math.round(left)}px`;
       positionAaOrb(left, top, bw, bh);
@@ -3190,9 +3318,12 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         const willShowAi =
           !aiBusy && !aiToastActive && aiMode !== "off" && Boolean(getTriageBridge()) && rawSelText.length >= aiMin;
 
+        bar.style.left = "0px";
         bar.classList.add(`${NS}-visible`);
-        const bw = bar.offsetWidth;
+        const vw = getNoteViewportW();
+        const bw = Math.min(vw - 8, Math.ceil(bar.getBoundingClientRect().width || bar.offsetWidth || 300));
         const bh = bar.offsetHeight;
+        const orbReserve = bw + 36 + 8 <= vw ? 36 : 0;
         const minTop = getEditorMinTop();
         const maxBottom = win.innerHeight - 10;
         const isTallOrAll =
@@ -3207,11 +3338,11 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         }
         if (top + bh > maxBottom) top = Math.max(minTop, maxBottom - bh);
         const cx = isTallOrAll
-          ? win.innerWidth / 2
+          ? vw / 2
           : rects.length > 1
           ? first.left + Math.min(first.width, 240) / 2
           : whole.left + whole.width / 2;
-        const left = Math.min(Math.max(4, cx - bw / 2), Math.max(4, win.innerWidth - bw - 4));
+        const left = Math.min(Math.max(4, cx - bw / 2), Math.max(4, vw - bw - 4 - orbReserve));
         bar.style.top = `${Math.round(top)}px`;
         bar.style.left = `${Math.round(left)}px`;
         positionAaOrb(left, top, bw, bh);
@@ -5793,7 +5924,9 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         await note.saveTx();
         return `Saved Visual Summary Board note (${filtered.length} passages).`;
       },
-      onJumpToItem: (it, srcMode) => {
+      onJumpToItem: (it, srcMode, jumpOpts = {}) => {
+        const openInWin = Boolean(jumpOpts && jumpOpts.openInWindow);
+        const pgz = Zotero.AporiaPipelineGuideZotero || null;
         const openInternalZoteroUri = async (rawUri) => {
           const uri = String(rawUri || "").trim();
           if (!/^zotero:\/\//i.test(uri)) return false;
@@ -5815,17 +5948,31 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
               const params = new URLSearchParams(qs);
               const annKey = params.get("annotation") || "";
               const pageNum = Number(params.get("page"));
+              if (openInWin && pgz && typeof pgz.openZoteroPdfTarget === "function") {
+                return await pgz.openZoteroPdfTarget(target.id, {
+                  openInWindow: true,
+                  annotationKey: annKey || undefined,
+                  pageIndex: Number.isFinite(pageNum) && pageNum >= 1 ? Math.max(0, Math.floor(pageNum) - 1) : undefined,
+                });
+              }
               const location = annKey
                 ? { annotationKey: annKey }
                 : Number.isFinite(pageNum) && pageNum >= 1
                 ? { pageIndex: Math.max(0, Math.floor(pageNum) - 1) }
                 : undefined;
-              const reader = await Zotero.Reader.open(target.id, location, { openInBackground: false });
+              const reader = await Zotero.Reader.open(
+                target.id,
+                location,
+                openInWin ? { openInWindow: true, openInBackground: false } : { openInBackground: false }
+              );
               if (reader && typeof reader.navigate === "function" && location) {
                 try { await reader.navigate(location); } catch (_) {}
               }
-              Zotero.getMainWindow()?.focus?.();
+              if (!openInWin) Zotero.getMainWindow()?.focus?.();
               return true;
+            }
+            if (openInWin && target.isNote && target.isNote() && pgz && typeof pgz.openZoteroNoteTarget === "function") {
+              return await pgz.openZoteroNoteTarget(target.id, { openInWindow: true });
             }
             const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
             if (zp && typeof zp.selectItem === "function") {
@@ -5851,6 +5998,17 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
           }
           return;
         }
+        if (openInWin && sourceItem && sourceItem.isNote && sourceItem.isNote()) {
+          if (pgz && typeof pgz.openZoteroNoteTarget === "function") {
+            void pgz.openZoteroNoteTarget(sourceItem.id, { openInWindow: true });
+            return;
+          }
+          const zp = Zotero.getActiveZoteroPane?.() || Zotero.getMainWindow()?.ZoteroPane;
+          if (zp && typeof zp.openNoteWindow === "function") {
+            zp.openNoteWindow(sourceItem.id);
+            return;
+          }
+        }
         if (editor && it.text) {
           scrollEditorToText(editor, it.text);
         } else if (it.linkUrl) {
@@ -5862,9 +6020,19 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         }
       },
       onFormatCitation: (it, fmt) => formatAnnotationCitation(it, it?.pageDisplay || "", it?.linkUrl || "", fmt),
-      onOpenAporia: (dlgWin) => {
+      onOpenAporia: (dlgWin, anchorEl, ev) => {
+        const targetWin = dlgWin || parentWin;
+        const targetDoc = targetWin && targetWin.document;
+        const pgz =
+          (targetWin && targetWin.AporiaPipelineGuideZotero) ||
+          Zotero.AporiaPipelineGuideZotero ||
+          null;
+        if (pgz && typeof pgz.handleZoteroAporiaOrbActivation === "function" && targetDoc && anchorEl) {
+          pgz.handleZoteroAporiaOrbActivation(targetWin, targetDoc, anchorEl, ev, { stageId: "l1" });
+          return;
+        }
         const cc = Zotero.TaxonomyTriage?.api?.openCommandCenterWindow;
-        if (typeof cc === "function") cc({ parentWin: dlgWin || parentWin, tab: "cockpit" });
+        if (typeof cc === "function") cc({ parentWin: targetWin, tab: "cockpit" });
         else if (prefPaneID && Zotero.Utilities?.Internal?.openPreferences) Zotero.Utilities.Internal.openPreferences(prefPaneID);
       },
     };
@@ -7224,7 +7392,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.8",
+        version: addonVersion || "1.16.9",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -8769,7 +8937,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.8",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.9",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9409,7 +9577,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.8",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.9",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,
