@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.7] - 2026-12-30
+
+- Upgraded shared Zotero 7-11 chart stage engine with inline pan/zoom HUD, full-screen Pop-Out Chart Lightbox (Slate/Paper toggle, .svg & 2x .png export), and Universal Share Kit staging.
+
 ## [1.16.6] - 2026-12-29
 
 - Recessed Avionics Digest telemetry bezel, Suite Doctor (F4) annunciator & rule headers, and Battery 05 IRB & theme fixes.

@@ -7224,7 +7224,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.6",
+        version: addonVersion || "1.16.7",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -8769,7 +8769,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.6",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.7",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9409,7 +9409,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.6",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.7",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,
