@@ -556,7 +556,42 @@ window.TaxonomyNotetakerDigest = (function () {
           showStatus(`Share Kit staging failed: ${e.message || e}`, true);
         }
       } else {
-        showStatus("Enable Taxonomy Triage to stage passages into the Colleague Share Kit Cart.", true);
+        const pgz =
+          (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) ||
+          window.AporiaPipelineGuideZotero ||
+          (window.opener && window.opener.AporiaPipelineGuideZotero) ||
+          null;
+        if (pgz && typeof pgz.stageZoteroShareKitAssets === "function") {
+          try {
+            const mdLines = [
+              `# Taxonomy Note-Taker Digest (${sourceMode || "Selection"})`,
+              "",
+              ...currentFiltered.map((p) => `- **[Slot ${p.slot || "?"}]** ${p.text || ""}${p.citekey ? ` (\`@${p.citekey}\`)` : ""}`),
+              "",
+            ];
+            const dateISO = new Date().toISOString().slice(0, 10);
+            await pgz.stageZoteroShareKitAssets(
+              window,
+              [
+                {
+                  id: `tnt_digest_${dateISO}`,
+                  title: `Taxonomy Note-Taker Digest (${currentFiltered.length} passages)`,
+                  fileName: `NoteTaker_Digest_${dateISO}.md`,
+                  ext: ".md",
+                  stageId: "l1",
+                  sourceLabel: "Taxonomy Note-Taker",
+                  content: mdLines.join("\n"),
+                },
+              ],
+              { stageId: "l1", sourceLabel: "Taxonomy Note-Taker", openShareTab: false }
+            );
+            showStatus(`Staged ${currentFiltered.length} passage(s) into Colleague Share Kit Cart.`);
+          } catch (e) {
+            showStatus(`Share Kit staging failed: ${e.message || e}`, true);
+          }
+        } else {
+          showStatus("Share Kit Cart runtime unavailable.", true);
+        }
       }
     });
 
