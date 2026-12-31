@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.10] - 2027-01-01
+
+- Avionics Precision Instrument modernization across Zotero Note-Taker & Interactive Taxonomy Digest (rectangular LED filter keys, wrapped footer clusters, 100% zero-<select>/<menulist> Zotero Avionics selectors, and live Dark/Light overlay theme watcher).
+
 ## [1.16.9] - 2026-12-31
 
 - ProseMirror note-iframe floating [Ⓐ] Orb (#tnt-aa-orb) & Tag Tree seal unified L0–L5 Suite Menu routing with cross-frame bounds translation, plus Dual-Open ([Open Note | ⧉] & [Open PDF | ⧉]) pop-out clusters in Interactive Taxonomy Digest.

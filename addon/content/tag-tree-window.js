@@ -1,4 +1,5 @@
-/* Nested Tag Tree Explorer Window UI (pure DOM builders, zero innerHTML) */
+/* Nested Tag Tree Explorer Window UI — Pure DOM Builders */
+/* global window, document, navigator, Components, DOMParser, TagTreeCore, AporiaPipelineGuideZotero */
 (function () {
   "use strict";
 
@@ -439,13 +440,6 @@
     refBtn.setAttribute("title", "Reload tags and items from Zotero libraries");
     refBtn.addEventListener("click", refreshFromLibrary);
 
-    const themeBtn = el(doc, "button", "tnt-tt-btn", state.theme === "dark" ? "☀️ Light" : "🌙 Dark");
-    themeBtn.setAttribute("title", "Toggle OLED Dark / Archival Light theme");
-    themeBtn.addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      render();
-    });
-
     if (pgz && typeof pgz.createBetaBadge === "function") {
       hRight.appendChild(pgz.createBetaBadge(doc, {
         stageId: "l1",
@@ -558,12 +552,14 @@
 
     const nestedRoots = state.tree.filter((n) => n.hasChildren).length;
     const allBtn = el(doc, "button", "tnt-tt-btn" + (!state.nestedOnly ? " is-active" : ""), "All (" + state.tree.length + ")");
+    allBtn.setAttribute("aria-pressed", !state.nestedOnly ? "true" : "false");
     allBtn.setAttribute("title", "Show all root tags (hierarchical + flat)");
     allBtn.addEventListener("click", () => {
       state.nestedOnly = false;
       render();
     });
     const nestBtn = el(doc, "button", "tnt-tt-btn" + (state.nestedOnly ? " is-active" : ""), "Nested (" + nestedRoots + ")");
+    nestBtn.setAttribute("aria-pressed", state.nestedOnly ? "true" : "false");
     nestBtn.setAttribute("title", "Show only hierarchical parent/child branches (/ or ::)");
     nestBtn.addEventListener("click", () => {
       state.nestedOnly = true;
@@ -573,7 +569,9 @@
     hierItems.appendChild(nestBtn);
 
     for (const m of ["OR", "AND"]) {
-      const mb = el(doc, "button", "tnt-tt-btn" + (state.filterMode === m ? " is-active" : ""), m);
+      const isAct = state.filterMode === m;
+      const mb = el(doc, "button", "tnt-tt-btn" + (isAct ? " is-active" : ""), m);
+      mb.setAttribute("aria-pressed", isAct ? "true" : "false");
       mb.setAttribute("title", m === "OR" ? "Match items in ANY selected tag branch" : "Match items bridging ALL selected tag branches");
       mb.addEventListener("click", () => {
         state.filterMode = m;
@@ -608,6 +606,7 @@
     hierItems.appendChild(copyOutBtn);
 
     const renameToggle = el(doc, "button", "tnt-tt-btn" + (state.showRename ? " is-active" : ""), "Rename Subtree…");
+    renameToggle.setAttribute("aria-pressed", state.showRename ? "true" : "false");
     renameToggle.setAttribute("title", "Dry-run preview and bulk rename a tag prefix across Zotero items");
     renameToggle.addEventListener("click", () => {
       state.showRename = !state.showRename;
@@ -615,6 +614,49 @@
       render();
     });
     hierItems.appendChild(renameToggle);
+
+    const shareBtn = el(doc, "button", "tnt-tt-btn", "🎁 + Share Kit");
+    shareBtn.setAttribute("type", "button");
+    if (pgz && typeof pgz.bindZoteroShareKitToggle === "function") {
+      pgz.bindZoteroShareKitToggle(doc, shareBtn, {
+        itemKey: "tnt_tag_hierarchy_outline",
+        fileName: "Tag_Hierarchy_Outline.md",
+        sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+        sourcePluginName: "Nested Tag Tree Explorer (Zotero)",
+        stageId: "l1",
+        buildAssets: () => {
+          const outlineMd = buildMarkdownOutline(visibleTree);
+          const itemLines = matched.slice(0, 80).map(
+            (it) => `- **${it.title || it.key}**${it.creators ? ` (${it.creators}${it.year ? ", " + it.year : ""})` : ""}`
+          );
+          const fullMd = [
+            outlineMd,
+            "",
+            `## Matching Items (${matched.length})`,
+            ...(itemLines.length ? itemLines : ["_No matching items._"]),
+            "",
+          ].join("\n");
+          return [
+            {
+              id: "tnt_tag_hierarchy_outline",
+              title: `Nested Tag Hierarchy (${state.totalTagNodes} tags · ${matched.length} items)`,
+              fileName: "Tag_Hierarchy_Outline.md",
+              ext: ".md",
+              stageId: "l1",
+              sourceLabel: "Nested Tag Tree Explorer",
+              content: fullMd,
+            },
+          ];
+        },
+        onToggled: (loaded) => {
+          state.statusMsg = loaded
+            ? "Staged Tag_Hierarchy_Outline.md into Colleague Share Kit Cart."
+            : "Unstaged Tag_Hierarchy_Outline.md from Colleague Share Kit Cart.";
+          state.statusTone = "is-ok";
+        },
+      });
+    }
+    hierItems.appendChild(shareBtn);
 
     const constBtn = el(doc, "button", "tnt-tt-btn is-primary", "✨ Constellation (" + matched.length + ")");
     constBtn.setAttribute("title", "Launch Taxonomy Constellation focused on these filtered items");
@@ -633,7 +675,6 @@
     });
     hierItems.appendChild(constBtn);
     hierItems.appendChild(refBtn);
-    hierItems.appendChild(themeBtn);
 
     hierTrack.appendChild(hierItems);
     hierTrack.appendChild(el(doc, "span", "aa-edge-track-kicker", "HIERARCHY & MATCH"));
@@ -655,7 +696,9 @@
       ["other", "Other (" + typeCounts.other + ")", "Audio/video, artwork, datasets, and other Zotero item types"],
     ];
     for (const [tid, tLabel, tTip] of typeDefs) {
-      const tb = el(doc, "button", "tnt-tt-btn tnt-tt-type-btn" + (state.typeFilter === tid ? " is-active" : ""), tLabel);
+      const isAct = state.typeFilter === tid;
+      const tb = el(doc, "button", "tnt-tt-btn tnt-tt-type-btn" + (isAct ? " is-active" : ""), tLabel);
+      tb.setAttribute("aria-pressed", isAct ? "true" : "false");
       tb.setAttribute("title", tTip);
       tb.addEventListener("click", () => {
         state.typeFilter = state.typeFilter === tid && tid !== "all" ? "all" : tid;
@@ -711,8 +754,11 @@
 
     const treePane = el(doc, "div", "tnt-tt-pane");
     const treeHead = el(doc, "div", "tnt-tt-pane-head");
-    treeHead.appendChild(el(doc, "strong", "", "Tag Hierarchy"));
-    treeHead.appendChild(el(doc, "span", "tnt-tt-sub", "Click to filter · Shift+Click multi-select"));
+    const treeHeadTop = el(doc, "div", "tnt-tt-pane-head-top");
+    treeHeadTop.appendChild(el(doc, "span", "aa-engraved-section-head", "TAG HIERARCHY"));
+    treeHeadTop.appendChild(el(doc, "span", "aa-lcd-readout tnt-tt-pane-lcd", visibleTree.length + " ROOTS"));
+    treeHead.appendChild(treeHeadTop);
+    treeHead.appendChild(el(doc, "div", "tnt-tt-pane-subkicker", "CLICK TO FILTER · SHIFT+CLICK MULTI-SELECT"));
     treePane.appendChild(treeHead);
     const treeScroll = el(doc, "div", "tnt-tt-scroll");
     if (!visibleTree.length) {
@@ -764,8 +810,11 @@
 
     const itemPane = el(doc, "div", "tnt-tt-pane");
     const itemHead = el(doc, "div", "tnt-tt-pane-head");
-    itemHead.appendChild(el(doc, "strong", "", "Matching Items (" + matched.length + ")"));
-    itemHead.appendChild(el(doc, "span", "tnt-tt-sub", state.selectedIds.size ? "Filtered slice" : "Showing library items"));
+    const itemHeadTop = el(doc, "div", "tnt-tt-pane-head-top");
+    itemHeadTop.appendChild(el(doc, "span", "aa-engraved-section-head", "MATCHING ITEMS"));
+    itemHeadTop.appendChild(el(doc, "span", "aa-lcd-readout tnt-tt-pane-lcd", String(matched.length)));
+    itemHead.appendChild(itemHeadTop);
+    itemHead.appendChild(el(doc, "div", "tnt-tt-pane-subkicker", state.selectedIds.size ? "FILTERED SUBTREE SLICE" : "SHOWING LIBRARY ITEMS"));
     itemPane.appendChild(itemHead);
     const itemScroll = el(doc, "div", "tnt-tt-scroll");
     if (!matched.length) {
@@ -887,18 +936,31 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     state.theme = detectInitialTagTreeTheme();
-    try {
-      if (window.matchMedia) {
-        const mq = window.matchMedia("(prefers-color-scheme: light)");
-        const onThemeChange = () => {
-          if (!state.userToggledTheme) {
-            state.theme = detectInitialTagTreeTheme();
+    const pgz =
+      (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) ||
+      (getZotero() && getZotero().AporiaPipelineGuideZotero) ||
+      null;
+    if (pgz && typeof pgz.bindZoteroThemeWatcher === "function") {
+      const cleanupTheme = pgz.bindZoteroThemeWatcher(
+        document,
+        (nextTh) => {
+          const th = nextTh === "light" || nextTh === "dark" ? nextTh : detectInitialTagTreeTheme();
+          if (th !== state.theme) {
+            state.theme = th;
             render();
           }
-        };
-        if (typeof mq.addEventListener === "function") mq.addEventListener("change", onThemeChange);
-      }
-    } catch (_) {}
+        },
+        null,
+        { persistent: true }
+      );
+      window.addEventListener(
+        "unload",
+        () => {
+          if (typeof cleanupTheme === "function") cleanupTheme();
+        },
+        { once: true }
+      );
+    }
     refreshFromLibrary();
   });
 })();

@@ -1,5 +1,5 @@
 /* Taxonomy Note-Taker — Settings pane script (runs in the pane's sandbox; window is the Settings window) */
-/* global Zotero, Services, Components, window, document */
+/* global Zotero, Services, Components, window, document, AporiaPipelineGuideZotero */
 "use strict";
 
 window.TaxonomyNotetakerPrefs = {
@@ -85,14 +85,17 @@ window.TaxonomyNotetakerPrefs = {
       const api = Zotero.TaxonomyNotetaker?.api;
       const presets = api?.getAllPalettePresets ? api.getAllPalettePresets() : {};
       const active = String(Zotero.Prefs.get(this.PREF + "palette.activePreset", true) || "full-9");
-      while (sel.firstChild) sel.removeChild(sel.firstChild);
-      for (const p of Object.values(presets)) {
-        const opt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
-        opt.value = p.id;
-        opt.textContent = p.builtin ? p.name : `★ ${p.name}`;
-        sel.appendChild(opt);
+      const opts = Object.values(presets).map((p) => ({
+        value: p.id,
+        label: p.builtin ? p.name : `★ ${p.name}`,
+        badge: p.builtin ? "BUILT-IN" : "CUSTOM",
+      }));
+      const targetVal = presets[active] ? active : (opts[0] ? opts[0].value : "full-9");
+      if (typeof sel.setAvionicsOptions === "function") {
+        sel.setAvionicsOptions(opts, targetVal);
+      } else {
+        sel.value = targetVal;
       }
-      if (presets[active]) sel.value = active;
     };
     refreshSelect();
 
@@ -147,42 +150,24 @@ window.TaxonomyNotetakerPrefs = {
     ];
     const sysFonts = api?.getSystemFonts ? api.getSystemFonts() : [];
 
-    const addGroup = (label, items) => {
-      if (!items.length) return;
-      const og = document.createElementNS("http://www.w3.org/1999/xhtml", "optgroup");
-      og.setAttribute("label", label);
-      for (const it of items) {
-        const opt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
-        opt.value = it.value;
-        opt.textContent = it.label;
-        og.appendChild(opt);
-      }
-      sel.appendChild(og);
-    };
-
-    addGroup("Recommended Fonts", curated);
     const curatedLower = new Set(curated.map((c) => c.label.toLowerCase()));
     const sysItems = sysFonts
       .filter((name) => !curatedLower.has(name.toLowerCase()))
       .map((name) => ({ label: name, value: `"${name}", sans-serif` }));
-    addGroup("Installed System Fonts", sysItems);
+    const baseOptions = [
+      ...curated.map((it) => ({ value: it.value, label: it.label, badge: "CURATED" })),
+      ...sysItems.map((it) => ({ value: it.value, label: it.label })),
+    ];
 
     const syncDropdownFromPref = () => {
       const val = String(Zotero.Prefs.get(this.PREF + "font.family", true) || "").trim();
-      const match = [...sel.options].find((o) => o.value === val);
-      if (match) {
-        sel.value = val;
-      } else if (!val) {
-        sel.value = "";
+      const hasMatch = baseOptions.some((o) => o.value === val);
+      const nextOpts = !val || hasMatch
+        ? baseOptions
+        : [{ value: val, label: `Custom: ${val.slice(0, 32)}`, badge: "CUSTOM" }, ...baseOptions];
+      if (typeof sel.setAvionicsOptions === "function") {
+        sel.setAvionicsOptions(nextOpts, val);
       } else {
-        let customOpt = sel.querySelector('option[data-custom="1"]');
-        if (!customOpt) {
-          customOpt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
-          customOpt.setAttribute("data-custom", "1");
-          sel.insertBefore(customOpt, sel.firstChild);
-        }
-        customOpt.value = val;
-        customOpt.textContent = `Custom: ${val.slice(0, 32)}`;
         sel.value = val;
       }
     };
@@ -725,15 +710,18 @@ window.TaxonomyNotetakerPrefs = {
       presetSel._tntBound = true;
       const curPreset = String(Zotero.Prefs.get(this.PREF + "summary.templatePreset", true) || "preset_asstrole_suite");
       if (api?.TemplateCore?.BUILTIN_IMPORT_PRESETS && Array.isArray(api.TemplateCore.BUILTIN_IMPORT_PRESETS)) {
-        while (presetSel.firstChild) presetSel.removeChild(presetSel.firstChild);
-        for (const p of api.TemplateCore.BUILTIN_IMPORT_PRESETS) {
-          const opt = document.createElementNS("http://www.w3.org/1999/xhtml", "option");
-          opt.value = p.id;
-          opt.textContent = p.name || p.id;
-          presetSel.appendChild(opt);
+        const tplOpts = api.TemplateCore.BUILTIN_IMPORT_PRESETS.map((p) => ({
+          value: p.id,
+          label: p.name || p.id,
+        }));
+        if (typeof presetSel.setAvionicsOptions === "function") {
+          presetSel.setAvionicsOptions(tplOpts, curPreset);
+        } else {
+          presetSel.value = curPreset;
         }
+      } else {
+        presetSel.value = curPreset;
       }
-      presetSel.value = curPreset;
       presetSel.addEventListener("change", () => {
         Zotero.Prefs.set(this.PREF + "summary.templatePreset", presetSel.value, true);
         updateTemplatePreview();

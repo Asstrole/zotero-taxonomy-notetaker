@@ -10,24 +10,41 @@
     #tnt-prefpane input.tnt-name { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
     #tnt-prefpane input.tnt-label { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
     #tnt-prefpane input.tnt-hex { width: 7em; max-width: 100%; font-family: monospace; box-sizing: border-box; }
-    #tnt-prefpane input[type="text"], #tnt-prefpane select.tnt-select, #tnt-prefpane menulist { max-width: 100%; box-sizing: border-box; }
-    #tnt-prefpane .tnt-wcag-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.8em; font-weight: 700; margin-inline-end: 3px; border: 1px solid transparent; white-space: nowrap; }
-    #tnt-prefpane .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
-    #tnt-prefpane .tnt-wcag-pill.is-warn { background: rgba(234, 179, 8, 0.16); border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
-    #tnt-prefpane .tnt-wcag-pill.is-fail { background: rgba(220, 38, 38, 0.18); border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+    #tnt-prefpane input[type="text"] { max-width: 100%; box-sizing: border-box; }
+    #tnt-prefpane .tnt-avio-wide { min-width: 15em; }
+    #tnt-prefpane .tnt-wcag-pill { display: inline-flex; align-items: center; padding: 1.5px 6px; border-radius: 4.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 10px; font-weight: 800; margin-inline-end: 4px; border: 1px solid transparent; white-space: nowrap; cursor: default; }
+    #tnt-prefpane .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.18); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    #tnt-prefpane .tnt-wcag-pill.is-warn { background: rgba(234, 179, 8, 0.18); border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+    #tnt-prefpane .tnt-wcag-pill.is-fail { background: rgba(220, 38, 38, 0.2); border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-wcag-pill.is-pass,
+    #tnt-prefpane[data-theme="light"] .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.11); border-color: rgba(21, 128, 61, 0.35); color: #166534; }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-wcag-pill.is-warn,
+    #tnt-prefpane[data-theme="light"] .tnt-wcag-pill.is-warn { background: rgba(217, 119, 6, 0.12); border-color: rgba(180, 83, 9, 0.35); color: #92400e; }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-wcag-pill.is-fail,
+    #tnt-prefpane[data-theme="light"] .tnt-wcag-pill.is-fail { background: rgba(220, 38, 38, 0.1); border-color: rgba(185, 28, 28, 0.35); color: #991b1b; }
     @media (prefers-color-scheme: light) {
-      #tnt-prefpane .tnt-wcag-pill.is-pass { color: #166534; }
-      #tnt-prefpane .tnt-wcag-pill.is-warn { color: #92400e; }
-      #tnt-prefpane .tnt-wcag-pill.is-fail { color: #991b1b; }
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-wcag-pill.is-pass { background: rgba(22, 163, 74, 0.11); border-color: rgba(21, 128, 61, 0.35); color: #166534; }
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-wcag-pill.is-warn { background: rgba(217, 119, 6, 0.12); border-color: rgba(180, 83, 9, 0.35); color: #92400e; }
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-wcag-pill.is-fail { background: rgba(220, 38, 38, 0.1); border-color: rgba(185, 28, 28, 0.35); color: #991b1b; }
     }
     #tnt-prefpane .tnt-muted { opacity: 0.7; }
     #tnt-prefpane .tnt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 4px; }
     #tnt-prefpane .tnt-hint { opacity: 0.75; font-size: 0.92em; margin-block: 2px 6px; }
     #tnt-prefpane .tnt-status { margin-top: 6px; padding: 6px 8px; border-radius: 5px; background: rgba(46, 168, 229, 0.12); font-size: 0.92em; }
-    #tnt-prefpane select.tnt-select { min-width: 15em; padding: 3px 6px; }
-    #tnt-prefpane .tnt-suite-strip { padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(46, 168, 229, 0.07); }
-    #tnt-prefpane .tnt-suite-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.88em; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.1); }
-    #tnt-prefpane .tnt-suite-pill.is-on { border-color: rgba(34, 197, 94, 0.48); background: rgba(34, 197, 94, 0.14); }
+    #tnt-prefpane .tnt-suite-strip { padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.32); border-inline-start: 2.5px solid #f59e0b; background: rgba(15, 23, 42, 0.28); }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-suite-strip,
+    #tnt-prefpane[data-theme="light"] .tnt-suite-strip { background: #f8fafc; border-color: #cbd5e1; border-inline-start-color: #d97706; }
+    #tnt-prefpane .tnt-suite-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 10.2px; font-weight: 700; border: 1px solid rgba(148, 163, 184, 0.32); background: rgba(9, 14, 26, 0.56); box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.34); cursor: default; }
+    #tnt-prefpane .tnt-suite-pill.is-on { border-color: rgba(52, 211, 153, 0.48); background: rgba(6, 78, 59, 0.36); color: #d1fae5; }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-suite-pill,
+    #tnt-prefpane[data-theme="light"] .tnt-suite-pill { background: #f1f5f9; border-color: #cbd5e1; box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.05); color: #334155; }
+    #tnt-prefpane[data-aa-theme="light"] .tnt-suite-pill.is-on,
+    #tnt-prefpane[data-theme="light"] .tnt-suite-pill.is-on { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    @media (prefers-color-scheme: light) {
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-suite-strip { background: #f8fafc; border-color: #cbd5e1; border-inline-start-color: #d97706; }
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-suite-pill { background: #f1f5f9; border-color: #cbd5e1; box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.05); color: #334155; }
+      #tnt-prefpane:not([data-aa-theme="dark"]):not([data-theme="dark"]) .tnt-suite-pill.is-on { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    }
     #tnt-prefpane .tnt-sparkle { cursor: pointer; display: inline-block; user-select: none; }
     @keyframes tntPrefShimmer {
       0% { box-shadow: 0 0 0 1px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.4); }
@@ -81,12 +98,7 @@
     <checkbox label="Render uncolored note text in a softer color (raw note HTML is never changed)" preference="extensions.taxonomy-notetaker.prose.enabled" native="true"/>
     <html:div class="tnt-row">
       <label value="Apply prose color:"/>
-      <menulist preference="extensions.taxonomy-notetaker.prose.scope" native="true">
-        <menupopup>
-          <menuitem value="dark" label="Only in dark mode"/>
-          <menuitem value="always" label="Always"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-prose-scope" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.prose.scope" data-aa-heading="Apply Prose Color" data-aa-options="dark::Only in dark mode||always::Always"></html:div>
       <label value="Prose color:"/>
       <html:input type="color" preference="extensions.taxonomy-notetaker.prose.color"/>
       <label value="Bold color:"/>
@@ -96,7 +108,7 @@
 
     <html:div class="tnt-row">
       <label value="Default note font:"/>
-      <html:select id="tnt-font-preset" class="tnt-select"></html:select>
+      <html:div id="tnt-font-preset" class="aa-zavio-slot tnt-avio-wide" data-aa-heading="Default Note Font" data-aa-options="::Zotero Default" data-aa-allow-unlisted="true"></html:div>
       <label value="Size (px, 0 = default):"/>
       <html:input type="number" min="0" max="36" style="width: 4.5em" preference="extensions.taxonomy-notetaker.font.size"/>
     </html:div>
@@ -114,7 +126,7 @@
     <label><html:h2>Taxonomy palette (Text Color, Highlight &amp; Colored Underline)</html:h2></label>
     <html:div class="tnt-row">
       <label value="Palette preset:"/>
-      <html:select id="tnt-preset-select" class="tnt-select"></html:select>
+      <html:div id="tnt-preset-select" class="aa-zavio-slot tnt-avio-wide" data-aa-heading="Palette Preset" data-aa-options="full-9::Full 9-Slot Palette"></html:div>
       <button id="tnt-preset-load" label="Load Preset"/>
       <button id="tnt-preset-save" label="+ Save Current as Preset…"/>
       <button id="tnt-preset-delete" label="Delete Custom"/>
@@ -257,23 +269,12 @@
     <checkbox label="Sync inserted #subcode chips to Zotero note tags (powers nested Tag Tree)" preference="extensions.taxonomy-notetaker.subcode.syncToItemTags" native="true"/>
     <html:div class="tnt-row">
       <label value="Palette dock mode:"/>
-      <menulist preference="extensions.taxonomy-notetaker.bar.dockMode" native="true">
-        <menupopup>
-          <menuitem value="floating" label="Floating above selection"/>
-          <menuitem value="rail-left" label="Left Vertical Edge Rail"/>
-          <menuitem value="rail-right" label="Right Vertical Edge Rail"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-bar-dockmode" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.bar.dockMode" data-aa-heading="Palette Dock Mode" data-aa-options="floating::Floating above selection||rail-left::Left Vertical Edge Rail||rail-right::Right Vertical Edge Rail"></html:div>
     </html:div>
     <checkbox label="Include &quot;🔊&quot; Studio Audio Pronunciation in the floating bar &amp; note right-click menu" preference="extensions.taxonomy-notetaker.bar.showPronounce" native="true"/>
     <html:div class="tnt-row">
       <label value="Pronunciation accent:"/>
-      <menulist preference="extensions.taxonomy-notetaker.pronunciation.accent" native="true">
-        <menupopup>
-          <menuitem value="us" label="US English (en-US)"/>
-          <menuitem value="gb" label="UK English (en-GB)"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-pron-accent" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.pronunciation.accent" data-aa-heading="Pronunciation Accent" data-aa-options="us::US English (en-US)||gb::UK English (en-GB)"></html:div>
       <label value="Show bar after at least"/>
       <html:input type="number" min="1" max="50" style="width: 4em" preference="extensions.taxonomy-notetaker.bar.minChars"/>
       <label value="characters"/>
@@ -286,41 +287,17 @@
     <html:div id="tnt-ai-bridge-status" class="tnt-hint">Optional companion feature: install Taxonomy Triage (≥ 1.8.0) to unlock 1-click below-selection AI semantic highlighting using your configured Gemini, Claude, OpenAI, or local Ollama model.</html:div>
     <html:div class="tnt-row">
       <label value="Below-selection AI Zing bar:"/>
-      <menulist preference="extensions.taxonomy-notetaker.ai.barMode" native="true">
-        <menupopup>
-          <menuitem value="full" label="Full Zing bar below selection (Recommended — 1 click)"/>
-          <menuitem value="pill" label="Compact ✨ AI Zing pill (expands on click or hover)"/>
-          <menuitem value="off" label="Off (right-click menu only)"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-ai-barmode" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.ai.barMode" data-aa-heading="Below-Selection AI Zing Bar" data-aa-options="full::Full Zing bar below selection (Recommended — 1 click)||pill::Compact ✨ AI Zing pill (expands on click or hover)||off::Off (right-click menu only)"></html:div>
       <label value="Min chars:"/>
       <html:input type="number" min="15" max="500" style="width: 4.5em" preference="extensions.taxonomy-notetaker.ai.minChars"/>
     </html:div>
     <html:div class="tnt-row">
       <label value="Default style:"/>
-      <menulist preference="extensions.taxonomy-notetaker.ai.style" native="true">
-        <menupopup>
-          <menuitem value="layered" label="✨ Layered (Highlight + Anchor Underline)"/>
-          <menuitem value="highlight" label="🖍️ Highlights Only"/>
-          <menuitem value="text" label="🎨 Semantic Text Color"/>
-          <menuitem value="underline" label="🖊️ Subtle Underlines"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-ai-style" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.ai.style" data-aa-heading="Default AI Zing Style" data-aa-options="layered::✨ Layered (Highlight + Anchor Underline)||highlight::🖍️ Highlights Only||text::🎨 Semantic Text Color||underline::🖊️ Subtle Underlines"></html:div>
       <label value="Layered mode:"/>
-      <menulist preference="extensions.taxonomy-notetaker.ai.layeredMode" native="true">
-        <menupopup>
-          <menuitem value="same-color" label="Same-Color Emphasis"/>
-          <menuitem value="cross-code" label="Cross-Category Dual-Coding"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-ai-layered" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.ai.layeredMode" data-aa-heading="Layered Underline Mode" data-aa-options="same-color::Same-Color Emphasis||cross-code::Cross-Category Dual-Coding"></html:div>
       <label value="Density:"/>
-      <menulist preference="extensions.taxonomy-notetaker.ai.density" native="true">
-        <menupopup>
-          <menuitem value="sparse" label="Sparse (~15–25%)"/>
-          <menuitem value="balanced" label="Balanced (~30–45%)"/>
-          <menuitem value="thorough" label="Thorough (~50–65%)"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-ai-density" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.ai.density" data-aa-heading="AI Coding Density" data-aa-options="sparse::Sparse (~15–25%)||balanced::Balanced (~30–45%)||thorough::Thorough (~50–65%)"></html:div>
     </html:div>
     <checkbox label="Auto-show live style sample card below Zing bar (auto-fades after 7s; pauses on hover)" preference="extensions.taxonomy-notetaker.ai.showStylePreview" native="true"/>
     <checkbox label="Permit layering AI Zing over existing manual highlights (layers orthogonally without altering manual highlights)" preference="extensions.taxonomy-notetaker.ai.permitLayering" native="true"/>
@@ -351,12 +328,7 @@
     <checkbox label="Add &quot;🔊 Pronounce&quot; to the PDF reader annotation right-click menu" preference="extensions.taxonomy-notetaker.reader.pronounceItem" native="true"/>
     <html:div class="tnt-row">
       <label value="Literature note target:"/>
-      <menulist preference="extensions.taxonomy-notetaker.reader.noteTarget" native="true">
-        <menupopup>
-          <menuitem value="citekey" label="Vault file named from the citation key"/>
-          <menuitem value="zotflow" label="ZotFlow literature note of the parent item"/>
-        </menupopup>
-      </menulist>
+      <html:div id="tnt-pref-reader-target" class="aa-zavio-slot" data-aa-pref="extensions.taxonomy-notetaker.reader.noteTarget" data-aa-heading="Literature Note Target" data-aa-options="citekey::Vault file named from the citation key||zotflow::ZotFlow literature note of the parent item"></html:div>
     </html:div>
     <html:div class="tnt-row">
       <label value="Note file template:"/>
@@ -370,20 +342,9 @@
     <html:div class="tnt-hint">Safely preview and bulk-update inline colors or legacy <html:code>font-family</html:code> styles across selected notes, the current collection, or your entire library. Default Note Font above already applies live to all notes without modifying HTML.</html:div>
     <html:div class="tnt-row">
       <label value="Scope:"/>
-      <html:select id="tnt-batch-scope" class="tnt-select" style="min-width: 11em">
-        <html:option value="selected">Selected items / notes</html:option>
-        <html:option value="collection">Current collection</html:option>
-        <html:option value="library">Entire current library</html:option>
-      </html:select>
+      <html:div id="tnt-batch-scope" class="aa-zavio-slot" data-aa-heading="Batch Update Scope" data-aa-value="selected" data-aa-options="selected::Selected items / notes||collection::Current collection||library::Entire current library"></html:div>
       <label value="Color action:"/>
-      <html:select id="tnt-batch-action" class="tnt-select" style="min-width: 14em">
-        <html:option value="none">No color change</html:option>
-        <html:option value="recolor_all_marks">Slot-Aware Recolor (Text + Highlight + Underline + #subcode)</html:option>
-        <html:option value="replace">Replace specific text color → new color</html:option>
-        <html:option value="strip_specific">Strip specific text color → default prose</html:option>
-        <html:option value="strip_all_text">Strip ALL inline text colors → default prose</html:option>
-        <html:option value="strip_all_marks">Strip ALL colors, highlights &amp; colored underlines</html:option>
-      </html:select>
+      <html:div id="tnt-batch-action" class="aa-zavio-slot tnt-avio-wide" data-aa-heading="Batch Color Action" data-aa-value="none" data-aa-options="none::No color change||recolor_all_marks::Slot-Aware Recolor (Text + Highlight + Underline + #subcode)||replace::Replace specific text color → new color||strip_specific::Strip specific text color → default prose||strip_all_text::Strip ALL inline text colors → default prose||strip_all_marks::Strip ALL colors, highlights &amp; colored underlines"></html:div>
     </html:div>
     <html:div class="tnt-row" id="tnt-batch-colors-row">
       <label value="From color:"/>
@@ -410,12 +371,7 @@
     <label><html:h2>Visual Child-Note Template Studio &amp; Surgical Sync Zones</html:h2></label>
     <html:div class="tnt-row">
       <label value="Summary Template Preset:"/>
-      <html:select id="tnt-summary-template-preset" class="tnt-select" style="min-width: 16em">
-        <html:option value="preset_asstrole_suite">Aporia Atelier Suite</html:option>
-        <html:option value="preset_clean_minimal">Clean Minimal Markdown</html:option>
-        <html:option value="preset_structured_reading">Structured Reading Notes</html:option>
-        <html:option value="preset_zotlit_familiar">ZotLit-Style Familiar</html:option>
-      </html:select>
+      <html:div id="tnt-summary-template-preset" class="aa-zavio-slot tnt-avio-wide" data-aa-heading="Summary Template Preset" data-aa-value="preset_asstrole_suite" data-aa-options="preset_asstrole_suite::Aporia Atelier Suite||preset_clean_minimal::Clean Minimal Markdown||preset_structured_reading::Structured Reading Notes||preset_zotlit_familiar::ZotLit-Style Familiar"></html:div>
     </html:div>
     <html:div class="tnt-row">
       <html:label><html:input id="tnt-summary-include-synthesis" type="checkbox"/> Prepend dedicated <html:code>## Synthesis &amp; Notes</html:code> prose zone above synced annotations</html:label>

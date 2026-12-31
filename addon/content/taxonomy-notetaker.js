@@ -1139,7 +1139,7 @@
     if (effFont.family) {
       typography +=
         `:root { --font-family: ${effFont.family}; }\n` +
-        `.primary-editor { font-family: ${effFont.family} !important; }\n`;
+        `html body .primary-editor, .primary-editor { font-family: ${effFont.family}; }\n`;
     }
     if (fontSize >= 9 && fontSize <= 36) {
       typography += `:root { --font-size: ${fontSize}px; }\n.primary-editor { font-size: ${fontSize}px; }\n`;
@@ -1178,7 +1178,7 @@
 
     const uiCSS = `
 /* Compact toolbar protection — keeps native buttons from wrapping on narrow panes */
-.toolbar { flex-wrap: nowrap !important; }
+html body .toolbar, .toolbar { flex-wrap: nowrap; }
 .toolbar .start, .toolbar .end { flex-wrap: nowrap; align-items: center; }
 @media (max-width: 440px) {
   .toolbar { gap: 1px; padding-inline: 2px; }
@@ -1203,10 +1203,11 @@
 /* Floating quick-swatch bar */
 #${BAR_ID} {
   position: fixed; z-index: 2147483000; display: none; align-items: center; gap: 3px;
-  padding: 4px 7px; border-radius: 999px; user-select: none; -moz-user-select: none;
+  padding: 4px 8px; border-radius: 8px; user-select: none; -moz-user-select: none;
   max-width: calc(100vw - 8px); box-sizing: border-box; overflow-x: auto; scrollbar-width: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  border-left: 2.5px solid #d97706;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 18px rgba(15, 23, 42, 0.16);
   font: 11px/1 system-ui, sans-serif;
 }
@@ -1227,7 +1228,7 @@
 #${BAR_ID}.${NS}-rail-left, #${BAR_ID}.${NS}-rail-right {
   display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
   top: 50%; transform: translateY(-50%); width: 38px; padding: 6px 4px;
-  border-radius: 12px; max-height: calc(100vh - 76px); overflow-y: auto; overflow-x: hidden;
+  border-radius: 8px; max-height: calc(100vh - 76px); overflow-y: auto; overflow-x: hidden;
 }
 #${BAR_ID}.${NS}-rail-left { left: 4px; right: auto; }
 #${BAR_ID}.${NS}-rail-right { right: 4px; left: auto; }
@@ -1240,14 +1241,14 @@ html body.${NS}-body-rail-left.${NS}-body-rail-collapsed .editor .ProseMirror,
 html body.${NS}-body-rail-left.${NS}-body-rail-collapsed .ProseMirror { padding-left: 34px; }
 html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .editor .ProseMirror,
 html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding-right: 34px; }
-#${BAR_ID}.${NS}-rail-left .${NS}-modes, #${BAR_ID}.${NS}-rail-right .${NS}-modes { flex-direction: column; border-radius: 10px; }
+#${BAR_ID}.${NS}-rail-left .${NS}-modes, #${BAR_ID}.${NS}-rail-right .${NS}-modes { flex-direction: column; border-radius: 5.5px; }
 #${BAR_ID}.${NS}-rail-left .${NS}-sep, #${BAR_ID}.${NS}-rail-right .${NS}-sep { width: 22px; height: 1px; margin: 2px 0; }
 #${BAR_ID} .${NS}-modes {
-  display: inline-flex; align-items: center; gap: 1px; padding: 1px;
-  border-radius: 999px; background: rgba(0, 0, 0, 0.06);
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 5.5px; background: rgba(0, 0, 0, 0.06);
 }
 #${BAR_ID} .${NS}-mode-btn {
-  height: 20px; min-width: 21px; padding: 0 4px; border-radius: 999px; border: 1px solid transparent;
+  height: 20px; min-width: 22px; padding: 0 5px; border-radius: 5.5px; border: 1px solid transparent;
   background: transparent; cursor: pointer; font: 700 11px/1 system-ui, sans-serif; color: #555;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -1269,7 +1270,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 }
 #${BAR_ID} .${NS}-sep { width: 1px; height: 16px; background: rgba(0, 0, 0, 0.15); margin: 0 2px; }
 #${BAR_ID} .${NS}-tool {
-  height: 20px; min-width: 22px; padding: 0 4px; border-radius: 8px; border: 1px solid transparent;
+  height: 20px; min-width: 22px; padding: 0 4px; border-radius: 5.5px; border: 1px solid transparent;
   background: transparent; cursor: pointer; font: 600 11px/1 system-ui, sans-serif; color: #333;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -1295,7 +1296,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 }
 #${CARD_POP_ID} .${NS}-card-title { font-size: 11.5px; font-weight: 700; }
 #${CARD_POP_ID} .${NS}-card-theme {
-  height: 20px; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, 0.18);
+  height: 20px; padding: 0 7px; border-radius: 5.5px; border: 1px solid rgba(0, 0, 0, 0.18);
   background: rgba(0, 0, 0, 0.04); color: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
 }
 #${CARD_POP_ID} .${NS}-card-theme:hover { border-color: rgba(2, 132, 199, 0.55); }
@@ -1379,7 +1380,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 /* Non-blocking subtle inline notice pill (replaces giant OS ProgressWindow popup) */
 #${NOTICE_ID} {
   position: fixed; right: 12px; bottom: 12px; z-index: 2147483002; pointer-events: none;
-  padding: 5px 10px; border-radius: 999px; font: 600 11.5px/1.2 system-ui, sans-serif;
+  padding: 5px 10px; border-radius: 6px; font: 600 11.5px/1.2 system-ui, sans-serif;
   background: rgba(30, 32, 38, 0.94); color: #e8eaef; border: 1px solid rgba(168, 130, 255, 0.45);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); opacity: 0; transition: opacity 0.18s ease;
 }
@@ -1388,8 +1389,9 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 /* Below-selection Frosted-Glass AI Semantic Highlighting ("Zing") Strip & Live Style Sample Card */
 #${AI_BAR_ID} {
   position: fixed; z-index: 2147482998; display: none; align-items: center; gap: 5px;
-  padding: 4px 7px; border-radius: 999px;
-  background: rgba(250, 251, 253, 0.96); border: 1px solid rgba(2, 132, 199, 0.42);
+  padding: 4px 8px; border-radius: 8px;
+  background: rgba(250, 251, 253, 0.97); border: 1px solid rgba(2, 132, 199, 0.42);
+  border-left: 2.5px solid #d97706;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2); backdrop-filter: blur(12px);
   font: 600 12px/1.2 system-ui, -apple-system, sans-serif; color: #1f2430;
   user-select: none;
@@ -1402,8 +1404,8 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
   background: rgba(56, 38, 12, 0.96); border-color: rgba(251, 191, 36, 0.68); color: #fef3c7;
 }
 #${AI_BAR_ID} button.${NS}-ai-zing {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px; height: 24px;
-  border-radius: 999px; border: 1px solid rgba(125, 211, 252, 0.72);
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; height: 24px;
+  border-radius: 5.5px; border: 1px solid rgba(125, 211, 252, 0.72);
   background: linear-gradient(135deg, #1d4ed8, #0284c7); color: #ffffff;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); font: 700 12px/1 system-ui, sans-serif;
   cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
@@ -1412,7 +1414,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
   background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #ffffff;
 }
 #${AI_BAR_ID} button.${NS}-ai-chip {
-  display: inline-flex; align-items: center; padding: 2px 8px; height: 23px; border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 2px 8px; height: 23px; border-radius: 5.5px;
   border: 1px solid rgba(0, 0, 0, 0.16); background: rgba(255, 255, 255, 0.9); color: #1f2430;
   font: 600 11.5px/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap;
 }
@@ -1455,7 +1457,8 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
 @media (prefers-color-scheme: dark) {
   #${AI_BAR_ID} {
-    background: rgba(24, 28, 36, 0.96); border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(17, 25, 42, 0.97); border-color: rgba(56, 189, 248, 0.45);
+    border-left-color: #f59e0b;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); color: #e8eef5;
   }
   #${AI_BAR_ID} button.${NS}-ai-chip {
@@ -1472,7 +1475,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 }
 
 @media (prefers-color-scheme: dark) {
-  #${BAR_ID} { background: linear-gradient(180deg, rgba(17, 25, 42, 0.97) 0%, rgba(10, 15, 27, 0.99) 100%); border-color: rgba(245, 158, 11, 0.38); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(2, 6, 23, 0.58); }
+  #${BAR_ID} { background: linear-gradient(180deg, rgba(17, 25, 42, 0.97) 0%, rgba(10, 15, 27, 0.99) 100%); border-color: rgba(245, 158, 11, 0.38); border-left-color: #f59e0b; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(2, 6, 23, 0.58); }
   #${AA_ORB_ID} { background: linear-gradient(180deg, rgba(17, 25, 42, 0.97) 0%, rgba(10, 15, 27, 0.99) 100%); border-color: rgba(139, 92, 246, 0.56); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 12px rgba(124, 58, 237, 0.24); }
   #${AA_ORB_ID}:hover { border-color: #8b5cf6; background: rgba(124, 58, 237, 0.24); }
   #${BAR_ID} .${NS}-modes { background: rgba(255, 255, 255, 0.07); }
@@ -1511,7 +1514,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
   70% { box-shadow: 0 0 0 2px #facc15, 0 0 24px rgba(250, 204, 21, 0.6); border-color: #facc15; }
   100% { box-shadow: 0 0 0 1.5px #34d399, 0 0 14px rgba(52, 211, 153, 0.45); border-color: #34d399; }
 }
-.${NS}-prismatic-shimmer { animation: ${NS}PrismaticShimmer 1.5s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+html body .${NS}-prismatic-shimmer, .${NS}-prismatic-shimmer { animation: ${NS}PrismaticShimmer 1.5s cubic-bezier(0.22, 1, 0.36, 1); }
 .${NS}-sparkle-glyph { display: inline-block; cursor: pointer; transition: transform 0.12s ease; }
 .${NS}-sparkle-glyph:hover { transform: scale(1.2) rotate(8deg); }
 `;
@@ -1759,7 +1762,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
     const painterBadge = doc.createElement("div");
     painterBadge.id = `${NS}-painter-badge`;
     painterBadge.style.cssText =
-      "position:fixed;right:14px;bottom:14px;z-index:2147483645;display:none;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(24,28,36,0.94);color:#e2e8f0;border:1px solid #38bdf8;font:600 11.5px/1.2 -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.4);";
+      "position:fixed;right:14px;bottom:14px;z-index:2147483645;display:none;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:rgba(17,25,42,0.96);color:#e2e8f0;border:1px solid #38bdf8;border-left:2.5px solid #f59e0b;font:600 11.5px/1.2 -apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.4);";
 
     const syncPainterBadge = () => {
       if (isDead(doc)) return;
@@ -1797,7 +1800,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
     const aiHoverPill = doc.createElement("div");
     aiHoverPill.id = `${NS}-ai-hover-pill`;
     aiHoverPill.style.cssText =
-      "position:fixed;z-index:2147483646;display:none;align-items:center;gap:4px;padding:4px 7px;border-radius:999px;background:rgba(24,28,36,0.95);color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);font:600 11px/1.2 -apple-system,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,0.45);";
+      "position:fixed;z-index:2147483646;display:none;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;background:rgba(17,25,42,0.96);color:#e2e8f0;border:1px solid rgba(245,158,11,0.38);border-left:2.5px solid #f59e0b;font:600 11px/1.2 -apple-system,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,0.45);";
     let aiHoverHideTimer = null;
     const hideAiHover = () => {
       if (aiHoverHideTimer) {
@@ -1822,7 +1825,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         b.type = "button";
         b.textContent = txt;
         b.title = tip;
-        b.style.cssText = `padding:2px 7px;border-radius:999px;border:1px solid ${border};background:${bg};color:#f1f5f9;font:600 11px/1.25 -apple-system,sans-serif;cursor:pointer;`;
+        b.style.cssText = `padding:2px 7px;border-radius:5.5px;border:1px solid ${border};background:${bg};color:#f1f5f9;font:600 11px/1.25 -apple-system,sans-serif;cursor:pointer;`;
         b.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -7392,7 +7395,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.9",
+        version: addonVersion || "1.16.10",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -7433,12 +7436,12 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       },
       {
         id: "citation-provenance",
-        label: "Citation Provenance Auditor",
+        label: "Citation Provenance",
         active: Boolean(Zotero.CitationProvenance),
         version: Zotero.CitationProvenance?.version || "",
         tooltip: Zotero.CitationProvenance
-          ? "Citation Provenance Auditor Layer 4 active (verbatim quote verification & retraction shield)"
-          : "Optional: install Citation Provenance Auditor for Zotero quote & retraction checks",
+          ? "Citation Provenance Layer 4 active (verbatim quote verification & retraction shield)"
+          : "Optional: install Citation Provenance for Zotero quote & retraction checks",
       },
       {
         id: "library-sentinel",
@@ -8937,7 +8940,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.9",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.10",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9577,7 +9580,7 @@ html body.${NS}-body-rail-right.${NS}-body-rail-collapsed .ProseMirror { padding
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.9",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.10",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,

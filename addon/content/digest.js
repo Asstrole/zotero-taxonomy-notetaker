@@ -1,5 +1,5 @@
 /* Taxonomy Note-Taker — Interactive Taxonomy Digest Window */
-/* global window, document */
+/* global window, document, Zotero, Services, Components, DOMParser, AporiaPipelineGuideZotero */
 "use strict";
 
 window.TaxonomyNotetakerDigest = (function () {
@@ -95,9 +95,11 @@ window.TaxonomyNotetakerDigest = (function () {
     const aiCount = all.filter((it) => isAiDigestItem(it)).length;
     const manualCount = all.length - aiCount;
     const mk = (id, label, tip) => {
+      const isActive = originFilter === id;
       const b = document.createElementNS(NS, "button");
       b.type = "button";
-      b.className = "tnt-dig-pill" + (originFilter === id ? " is-active" : "");
+      b.className = "tnt-dig-pill" + (isActive ? " is-active" : "");
+      b.setAttribute("aria-pressed", isActive ? "true" : "false");
       b.textContent = label;
       b.title = tip;
       b.addEventListener("click", () => {
@@ -126,9 +128,11 @@ window.TaxonomyNotetakerDigest = (function () {
     while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
 
     const mkSrc = (mode, label) => {
+      const isActive = sourceMode === mode;
       const b = document.createElementNS(NS, "button");
       b.type = "button";
-      b.className = "tnt-dig-pill" + (sourceMode === mode ? " is-active" : "");
+      b.className = "tnt-dig-pill" + (isActive ? " is-active" : "");
+      b.setAttribute("aria-pressed", isActive ? "true" : "false");
       b.textContent = label;
       b.addEventListener("click", () => {
         sourceMode = mode;
@@ -153,9 +157,11 @@ window.TaxonomyNotetakerDigest = (function () {
     const counts = buildCounts();
 
     const mkPill = (id, label, title, hex, slotKey) => {
+      const isActive = activeGroupId === id;
       const b = document.createElementNS(NS, "button");
       b.type = "button";
-      b.className = "tnt-dig-pill" + (activeGroupId === id ? " is-active" : "");
+      b.className = "tnt-dig-pill" + (isActive ? " is-active" : "");
+      b.setAttribute("aria-pressed", isActive ? "true" : "false");
       if (slotKey) b.dataset.slotKey = slotKey;
       if (hex) {
         const dot = document.createElementNS(NS, "span");
@@ -335,6 +341,12 @@ window.TaxonomyNotetakerDigest = (function () {
 
       const citeRow = document.createElementNS(NS, "div");
       citeRow.className = "tnt-dig-cite-row";
+      if (it.citekey) {
+        const ckLcd = document.createElementNS(NS, "span");
+        ckLcd.className = "tnt-dig-cite-pill is-lcd-readonly";
+        ckLcd.textContent = "@" + String(it.citekey).replace(/^@/, "");
+        citeRow.appendChild(ckLcd);
+      }
       for (const [fmtId, fmtLbl, fmtTip] of [
         ["apa-zlink", "Z-Link", "Copy quote + clickable zotero://open-pdf/ link (Key: c)"],
         ["pandoc", "[@key]", "Copy Pandoc citation [@citekey, p. X] (Key: p)"],
@@ -354,7 +366,7 @@ window.TaxonomyNotetakerDigest = (function () {
       const openLbl = sourceMode === "pdf" ? (it.pageDisplay ? `Open PDF p. ${it.pageDisplay}` : "Open PDF") : "Open Note";
       const openBtn = document.createElementNS(NS, "button");
       openBtn.type = "button";
-      openBtn.className = "tnt-dig-cite-pill";
+      openBtn.className = "tnt-dig-open-btn";
       openBtn.textContent = openLbl;
       openBtn.title = sourceMode === "pdf" ? "Open annotation in Zotero Reader" : "Focus passage in Zotero Note";
       openBtn.addEventListener("click", (ev) => {
@@ -388,17 +400,40 @@ window.TaxonomyNotetakerDigest = (function () {
 
   function init() {
     io = window.arguments && window.arguments[0] ? window.arguments[0] : {};
-    if (document.documentElement) {
-      let th = "dark";
-      try {
-        if (window.AporiaPipelineGuideZotero && typeof window.AporiaPipelineGuideZotero.detectTheme === "function") {
-          th = window.AporiaPipelineGuideZotero.detectTheme(document);
-        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-          th = "light";
-        }
-      } catch (_) {}
+    const pgzInit =
+      window.AporiaPipelineGuideZotero ||
+      (window.opener && window.opener.AporiaPipelineGuideZotero) ||
+      (typeof AporiaPipelineGuideZotero !== "undefined" ? AporiaPipelineGuideZotero : null);
+    const applyDigestTheme = (forcedTheme) => {
+      if (!document.documentElement) return;
+      let th = forcedTheme === "light" || forcedTheme === "dark" ? forcedTheme : "dark";
+      if (forcedTheme !== "light" && forcedTheme !== "dark") {
+        try {
+          if (pgzInit && typeof pgzInit.detectTheme === "function") {
+            th = pgzInit.detectTheme(document);
+          } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+            th = "light";
+          }
+        } catch (_) {}
+      }
       document.documentElement.setAttribute("data-theme", th);
       document.documentElement.style.colorScheme = th;
+    };
+    applyDigestTheme();
+    if (pgzInit && typeof pgzInit.bindZoteroThemeWatcher === "function") {
+      const cleanupTheme = pgzInit.bindZoteroThemeWatcher(
+        document,
+        (nextTh) => applyDigestTheme(nextTh),
+        null,
+        { persistent: true }
+      );
+      window.addEventListener(
+        "unload",
+        () => {
+          if (typeof cleanupTheme === "function") cleanupTheme();
+        },
+        { once: true }
+      );
     }
     const noteCount = Array.isArray(io.noteItems) ? io.noteItems.length : 0;
     const pdfCount = Array.isArray(io.pdfItems) ? io.pdfItems.length : 0;
@@ -566,54 +601,76 @@ window.TaxonomyNotetakerDigest = (function () {
       }
     });
 
-    el("tnt-dig-share-kit")?.addEventListener("click", async () => {
-      if (!currentFiltered.length) return showStatus("No passages to stage into Share Kit.", true);
-      if (typeof io.onStageShareKit === "function") {
-        try {
-          const msg = await io.onStageShareKit(currentFiltered, sourceMode, window);
-          showStatus(msg || `Staged ${currentFiltered.length} passage(s) into Colleague Share Kit Cart.`);
-        } catch (e) {
-          showStatus(`Share Kit staging failed: ${e.message || e}`, true);
-        }
-      } else {
-        const pgz =
-          (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) ||
-          window.AporiaPipelineGuideZotero ||
-          (window.opener && window.opener.AporiaPipelineGuideZotero) ||
-          null;
-        if (pgz && typeof pgz.stageZoteroShareKitAssets === "function") {
+    const shareBtn = el("tnt-dig-share-kit");
+    const pgzShare =
+      (typeof AporiaPipelineGuideZotero !== "undefined" && AporiaPipelineGuideZotero) ||
+      window.AporiaPipelineGuideZotero ||
+      (window.opener && window.opener.AporiaPipelineGuideZotero) ||
+      null;
+    if (shareBtn && pgzShare && typeof pgzShare.bindZoteroShareKitToggle === "function") {
+      const rawSlug = String((io && io.title) || "Selection")
+        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 56) || "Selection";
+      const shareId = `tnt_digest_${rawSlug}`;
+      const shareFileName = `NoteTaker_Digest_${rawSlug}.md`;
+      pgzShare.bindZoteroShareKitToggle(document, shareBtn, {
+        itemKey: shareId,
+        fileName: shareFileName,
+        sourcePluginId: "zotero-taxonomy-notetaker@asstrole",
+        sourcePluginName: "Taxonomy Note-Taker (Zotero)",
+        stageId: "l1",
+        buildAssets: () => {
+          const list = currentFiltered.length ? currentFiltered : activeItems();
+          if (!list.length) {
+            showStatus("No passages to stage into Share Kit.", true);
+            return [];
+          }
+          const mdLines = [
+            `# Taxonomy Note-Taker Digest — ${(io && io.title) || sourceMode || "Selection"}`,
+            "",
+            ...list.map(
+              (p) =>
+                `- **[${p.name || p.slotKey || p.slot || "Category"}]** ${p.text || ""}${
+                  p.citekey ? ` (\`@${String(p.citekey).replace(/^@/, "")}\`)` : ""
+                }${p.pageDisplay ? ` (p. ${p.pageDisplay})` : ""}`
+            ),
+            "",
+          ];
+          return [
+            {
+              id: shareId,
+              title: `Taxonomy Note-Taker Digest (${list.length} passages)`,
+              fileName: shareFileName,
+              ext: ".md",
+              stageId: "l1",
+              sourceLabel: "Taxonomy Note-Taker",
+              content: mdLines.join("\n"),
+            },
+          ];
+        },
+        onToggled: (loaded) => {
+          if (loaded) {
+            const cnt = currentFiltered.length || activeItems().length;
+            showStatus(`Staged ${cnt} passage(s) into Colleague Share Kit Cart.`);
+          } else {
+            showStatus("Unstaged Taxonomy Digest from Colleague Share Kit Cart.");
+          }
+        },
+      });
+    } else if (shareBtn) {
+      shareBtn.addEventListener("click", async () => {
+        if (!currentFiltered.length) return showStatus("No passages to stage into Share Kit.", true);
+        if (typeof io.onStageShareKit === "function") {
           try {
-            const mdLines = [
-              `# Taxonomy Note-Taker Digest (${sourceMode || "Selection"})`,
-              "",
-              ...currentFiltered.map((p) => `- **[Slot ${p.slot || "?"}]** ${p.text || ""}${p.citekey ? ` (\`@${p.citekey}\`)` : ""}`),
-              "",
-            ];
-            const dateISO = new Date().toISOString().slice(0, 10);
-            await pgz.stageZoteroShareKitAssets(
-              window,
-              [
-                {
-                  id: `tnt_digest_${dateISO}`,
-                  title: `Taxonomy Note-Taker Digest (${currentFiltered.length} passages)`,
-                  fileName: `NoteTaker_Digest_${dateISO}.md`,
-                  ext: ".md",
-                  stageId: "l1",
-                  sourceLabel: "Taxonomy Note-Taker",
-                  content: mdLines.join("\n"),
-                },
-              ],
-              { stageId: "l1", sourceLabel: "Taxonomy Note-Taker", openShareTab: false }
-            );
-            showStatus(`Staged ${currentFiltered.length} passage(s) into Colleague Share Kit Cart.`);
+            const msg = await io.onStageShareKit(currentFiltered, sourceMode, window);
+            showStatus(msg || `Staged ${currentFiltered.length} passage(s) into Colleague Share Kit Cart.`);
           } catch (e) {
             showStatus(`Share Kit staging failed: ${e.message || e}`, true);
           }
-        } else {
-          showStatus("Share Kit Cart runtime unavailable.", true);
         }
-      }
-    });
+      });
+    }
 
     el("tnt-dig-close")?.addEventListener("click", () => window.close());
 
