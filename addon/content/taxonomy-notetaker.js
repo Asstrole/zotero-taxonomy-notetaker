@@ -7395,7 +7395,7 @@ html body .${NS}-prismatic-shimmer, .${NS}-prismatic-shimmer { animation: ${NS}P
         id: "notetaker",
         label: "Note-Taker",
         active: true,
-        version: addonVersion || "1.16.10",
+        version: addonVersion || "1.16.11",
         tooltip: "Taxonomy Note-Taker active (canonical 9-slot semantic palette)",
       },
       {
@@ -8940,7 +8940,7 @@ html body .${NS}-prismatic-shimmer, .${NS}-prismatic-shimmer { animation: ${NS}P
       id: "zotero-taxonomy-notetaker",
       name: "Taxonomy Note-Taker",
       layer: 1,
-      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.10",
+      version: (typeof addonVersion !== "undefined" && addonVersion) || "1.16.11",
       getHealth: getSuiteHealthStatus,
       getPalette: exportPaletteJSON,
       applyPalette: importPaletteJSON,
@@ -9580,7 +9580,7 @@ html body .${NS}-prismatic-shimmer, .${NS}-prismatic-shimmer { animation: ${NS}P
 
   // ── public API / hooks ─────────────────────────────────────────────────────
   if (typeof Zotero !== "undefined") Zotero.TaxonomyNotetaker = {
-    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.10",
+    version: typeof addonVersion !== "undefined" ? addonVersion : "1.16.11",
     // Exposed for Settings pane & scripting / debugging (e.g. Run JavaScript)
     api: {
       NotetakerCore: _notetakerCore,

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.16.11] - 2027-01-01
+
+- Synced 17-way Pipeline & Visual Studio Guide catalog (api._rev = 5) and updated GitHub README documentation & Companion Suite ledger.
+
 ## [1.16.10] - 2027-01-01
 
 - Avionics Precision Instrument modernization across Zotero Note-Taker & Interactive Taxonomy Digest (rectangular LED filter keys, wrapped footer clusters, 100% zero-<select>/<menulist> Zotero Avionics selectors, and live Dark/Light overlay theme watcher).
